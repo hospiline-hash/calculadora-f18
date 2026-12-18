@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title id="pageTitle">Calculadora de Decaimento e Reposição - Rádio-Gestão</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
@@ -31,227 +32,123 @@
         window.fbSet = set;
         window.fbUpdate = update;
         window.fbOnValue = onValue;
-        
+
+        // Acompanha a conexão com o banco (usado no aviso de "salvo / erro ao salvar")
+        onValue(ref(db, '.info/connected'), (snap) => {
+            window.fbConectado = snap.val() === true;
+            if (typeof window.aoMudarConexao === 'function') window.aoMudarConexao(window.fbConectado);
+        });
+
         if (typeof iniciarEscutaTempoReal === 'function') {
             iniciarEscutaTempoReal();
         }
     </script>
+
     <style>
         :root {
-            --primary-color: #3b82f6;
-            --secondary-color: #64748b;
-            --bg-color: #f8fafc;
-            --card-bg: #ffffff;
-            --text-color: #1e293b;
+            --primary-color: #3b82f6; --secondary-color: #64748b; --bg-color: #f8fafc; --card-bg: #ffffff; --text-color: #1e293b; --border-color: #cbd5e1; --input-bg: #fcfcfc; --historico-bg: #fffbeb; --historico-border: #fde68a; --result-bg: #f1f5f9; --stats-bg: #f0fdf4; --footer-border: #e2e8f0; --dialog-bg: #ffffff; --chart-grid: #e2e8f0;
         }
-
-        body { 
-            font-family: 'Segoe UI', Arial, sans-serif; 
-            padding: 20px; 
-            max-width: 900px; 
-            margin: 0 auto; 
-            background-color: var(--bg-color); 
-            color: var(--text-color); 
-            -webkit-user-select: none; 
-            -moz-user-select: none; 
-            -ms-user-select: none; 
-            user-select: none; 
+        body.dark-mode {
+            --primary-color: #60a5fa; --secondary-color: #94a3b8; --bg-color: #0f172a; --card-bg: #1e293b; --text-color: #e2e8f0; --border-color: #475569; --input-bg: #0f172a; --historico-bg: #1e293b; --historico-border: #b45309; --result-bg: #1e293b; --stats-bg: #064e3b; --footer-border: #334155; --dialog-bg: #1e293b; --chart-grid: #334155;
         }
-
-        input, select, textarea {
-            -webkit-user-select: text;
-            -moz-user-select: text;
-            -ms-user-select: text;
-            user-select: text;
-        }
-
-        .card { background: var(--card-bg); padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; border-top: 4px solid var(--primary-color); }
+        body { font-family: 'Segoe UI', Arial, sans-serif; padding: 20px; max-width: 900px; margin: 0 auto; background-color: var(--bg-color); color: var(--text-color); -webkit-user-select: none; user-select: none; transition: background-color 0.3s, color 0.3s; }
+        input, select, textarea { -webkit-user-select: text; user-select: text; color: var(--text-color); background-color: var(--input-bg); border-color: var(--border-color); }
+        .card { background: var(--card-bg); padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; border-top: 4px solid var(--primary-color); transition: background-color 0.3s; }
         .card.success { border-top-color: #10b981; }
-        
         .header { text-align: center; margin-bottom: 20px; }
-        .header img {
-            width: 100%;
-            max-width: 550px;
-            height: auto;
-            display: block;
-            margin: 0 auto 15px auto;
-            image-rendering: -webkit-optimize-contrast;
-            image-rendering: crisp-edges;
-        }
-
-        .header-top-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .header-top-row h2 {
-            margin: 0;
-            font-size: 20px;
-            color: #1e293b;
-        }
-
-        .lang-selector-container {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-        }
-
-        .lang-btn {
-            background: #ffffff;
-            border: 2px solid #cbd5e1;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: 700;
-            color: #475569;
-            padding: 5px 10px;
-            cursor: pointer;
-            transition: all 0.2s;
-            width: auto;
-            margin-top: 0;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-        }
-
-        .lang-btn:hover {
-            border-color: #94a3b8;
-            background: #f1f5f9;
-        }
-
-        .lang-btn.active {
-            border-color: #3b82f6;
-            background: #eff6ff;
-            color: #1d4ed8;
-            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-        }
-
-        .print-logo {
-            display: none;
-            text-align: center;
-            margin-bottom: 20px;
-        }
-        .print-logo img { 
-            max-width: 350px; 
-            height: auto; 
-            image-rendering: -webkit-optimize-contrast;
-        }
-
-        label { display: block; margin-top: 10px; font-weight: 600; color: #334155; font-size: 13px; }
-        input, select, textarea { width: 100%; padding: 9px; margin-top: 4px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background-color: #fcfcfc; }
-        
+        .header img { width: 100%; max-width: 550px; height: auto; display: block; margin: 0 auto 15px auto; image-rendering: -webkit-optimize-contrast; }
+        .header-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .header-top-row h2 { margin: 0; font-size: 20px; color: var(--text-color); }
+        .lang-selector-container { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .lang-btn { background: var(--card-bg); border: 2px solid var(--border-color); border-radius: 6px; font-size: 13px; font-weight: 700; color: var(--text-color); padding: 5px 10px; cursor: pointer; transition: all 0.2s; width: auto; margin-top: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .lang-btn:hover { border-color: #94a3b8; background: var(--result-bg); }
+        .lang-btn.active { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        body.dark-mode .lang-btn.active { background: #1e3a5f; color: #93c5fd; }
+        .print-logo { display: none; text-align: center; margin-bottom: 20px; }
+        .print-logo img { max-width: 350px; height: auto; }
+        label { display: block; margin-top: 10px; font-weight: 600; color: var(--text-color); font-size: 13px; }
+        input, select, textarea { width: 100%; padding: 9px; margin-top: 4px; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; }
         button { margin-top: 10px; width: 100%; padding: 9px; background: #475569; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background 0.2s; }
         button:hover { background: #334155; }
-        
-        .btn-success { background: #10b981; }
-        .btn-success:hover { background: #059669; }
-        
-        .btn-warning { background: #f59e0b; color: white; }
-        .btn-warning:hover { background: #d97706; }
-        
-        .btn-danger { background: #dc2626; color: white; }
-        .btn-danger:hover { background: #b91c1c; }
-
-        .result { margin-top: 20px; padding: 12px; background: #f1f5f9; border-left: 4px solid #3b82f6; border-radius: 6px; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-        .stats { background: #f0fdf4; border-top: 4px solid #10b981; padding: 20px; border-radius: 8px; margin-top: 20px; }
-        .loading { font-size: 12px; color: #64748b; font-style: italic; }
+        .btn-success { background: #10b981; } .btn-success:hover { background: #059669; }
+        .btn-warning { background: #f59e0b; color: white; } .btn-warning:hover { background: #d97706; }
+        .btn-danger { background: #dc2626; color: white; } .btn-danger:hover { background: #b91c1c; }
+        .result { margin-top: 20px; padding: 12px; background: var(--result-bg); border-left: 4px solid #3b82f6; border-radius: 6px; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .stats { background: var(--stats-bg); border-top: 4px solid #10b981; padding: 20px; border-radius: 8px; margin-top: 20px; }
+        .loading { font-size: 12px; color: var(--secondary-color); font-style: italic; }
         .chart-container { position: relative; margin-top: 20px; width: 100%; height: 380px; }
-        
-        .historico-box { background: #fffbeb; padding: 18px; border-radius: 6px; border: 1px solid #fde68a; margin-bottom: 15px; }
-        .config-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 15px;
-            align-items: start;
-        }
-
-        .input-rapido-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 10px;
-            margin-top: 5px;
-            align-items: end;
-        }
-        @media (max-width: 768px) {
-            .config-grid { grid-template-columns: 1fr; }
-            .input-rapido-grid { grid-template-columns: 1fr; }
-        }
-
-        .footer-copyright {
-            text-align: center;
-            margin-top: 30px;
-            margin-bottom: 20px;
-            font-size: 13px;
-            color: var(--secondary-color);
-            border-top: 1px solid #e2e8f0;
-            padding-top: 15px;
-        }
-        
-        .info-status-fator {
-            font-size: 11px;
-            margin-top: 4px;
-            font-weight: 600;
-            color: #059669;
-        }
-
-        .sync-status {
-            font-size: 11px;
-            color: #64748b;
-            font-style: italic;
-        }
-
-        dialog#modalDialogo {
-            border: none;
-            border-radius: 10px;
-            padding: 0;
-            max-width: 420px;
-            width: 90%;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-        }
-        dialog#modalDialogo::backdrop {
-            background: rgba(15, 23, 42, 0.55);
-        }
+        .historico-box { background: var(--historico-bg); padding: 18px; border-radius: 6px; border: 1px solid var(--historico-border); margin-bottom: 15px; }
+        .config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; align-items: start; }
+        .input-rapido-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 5px; align-items: end; }
+        @media (max-width: 768px) { .config-grid { grid-template-columns: 1fr; } .input-rapido-grid { grid-template-columns: 1fr; } .chart-container { height: 320px; } }
+        @media (max-width: 480px) { .chart-container { height: 260px; } body { padding: 12px; } }
+        .footer-copyright { text-align: center; margin-top: 30px; margin-bottom: 20px; font-size: 13px; color: var(--secondary-color); border-top: 1px solid var(--footer-border); padding-top: 15px; }
+        .info-status-fator { font-size: 11px; margin-top: 4px; font-weight: 600; color: #059669; }
+        body.dark-mode .info-status-fator { color: #34d399; }
+        .sync-status { font-size: 11px; color: var(--secondary-color); font-style: italic; }
+        dialog#modalDialogo { border: none; border-radius: 10px; padding: 0; max-width: 420px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); background: var(--dialog-bg); color: var(--text-color); }
+        dialog#modalDialogo::backdrop { background: rgba(15, 23, 42, 0.55); }
         .dialog-content { padding: 22px; }
-        .dialog-title { font-size: 16px; font-weight: 700; margin: 0 0 10px 0; color: #1e293b; }
-        .dialog-msg { font-size: 13px; color: #475569; margin-bottom: 14px; white-space: pre-line; }
+        .dialog-title { font-size: 16px; font-weight: 700; margin: 0 0 10px 0; color: var(--text-color); }
+        .dialog-msg { font-size: 13px; color: var(--secondary-color); margin-bottom: 14px; white-space: pre-line; }
         .dialog-input { margin-bottom: 12px; }
         .dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; }
         .dialog-buttons button { width: auto; margin-top: 0; padding: 8px 16px; }
 
-        @media print {
-            body { background: white; padding: 0; color: #000; }
-            .card:not(.stats), button, .historico-box, .header, .chart-container, .footer-copyright { display: none !important; }
-            .print-logo { display: block !important; }
-            .stats { 
-                box-shadow: none !important; 
-                border: 1px solid #cbd5e1; 
-                width: 100%; 
-                margin: 0; 
-                background: #ffffff !important;
-                border-top: 4px solid #10b981 !important;
-                padding: 30px;
-            }
-            .stats h3 {
-                border-bottom: 2px solid #10b981;
-                padding-bottom: 10px;
-                margin-bottom: 20px;
-                color: #065f46;
-            }
-            #detalhes-diarios-print {
-                display: block !important;
-                margin-top: 20px;
-                border-top: 1px solid #e2e8f0;
-                padding-top: 15px;
-            }
-			    #dataConsultaPrint {
-        display: block !important;
-    }
+        .banco-selo { position: sticky; top: 0; z-index: 50; margin: -8px 0 14px 0; padding: 9px 14px; border-radius: 8px; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; border: 1px solid; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+        .banco-selo.ok { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+        .banco-selo.erro { background: #dc2626; color: #fff; border-color: #991b1b; animation: piscaErro 1.2s ease-in-out infinite; }
+        .banco-selo.salvando, .banco-selo.pendente { background: #eff6ff; color: #1e40af; border-color: #93c5fd; }
+        .banco-selo.vazio { background: var(--result-bg); color: var(--secondary-color); border-color: var(--border-color); }
+        body.dark-mode .banco-selo.ok { background: #064e3b; color: #a7f3d0; border-color: #047857; }
+        body.dark-mode .banco-selo.salvando, body.dark-mode .banco-selo.pendente { background: #1e3a5f; color: #bfdbfe; border-color: #2563eb; }
+        .banco-selo button { width: auto; margin: 0; padding: 5px 12px; font-size: 12px; background: #fff; color: #991b1b; }
+        .banco-selo button:hover { background: #fee2e2; }
+        @keyframes piscaErro { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
+
+        .banco-status { margin-top: 14px; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; border: 1px solid; }
+        .banco-status.ok { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+        .banco-status.erro { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+        .banco-status.salvando, .banco-status.pendente { background: #eff6ff; color: #1e40af; border-color: #93c5fd; }
+        .banco-status.vazio { background: var(--result-bg); color: var(--secondary-color); border-color: var(--border-color); }
+        body.dark-mode .banco-status.ok { background: #064e3b; color: #a7f3d0; border-color: #047857; }
+        body.dark-mode .banco-status.erro { background: #450a0a; color: #fecaca; border-color: #b91c1c; }
+        body.dark-mode .banco-status.salvando, body.dark-mode .banco-status.pendente { background: #1e3a5f; color: #bfdbfe; border-color: #2563eb; }
+        .banco-status button { width: auto; margin: 0; padding: 6px 12px; font-size: 12px; background: #dc2626; }
+        .banco-status button:hover { background: #b91c1c; }
+        .banco-offline { width: 100%; font-size: 12px; font-weight: 600; color: #b45309; }
+        body.dark-mode .banco-offline { color: #fbbf24; }
+
+        .grafico-oculto {
+            display: none !important;
         }
+        
+        @media print {
+            @page { margin: 1.5cm 1cm 1.5cm 1cm; }
+            body { background: white !important; padding: 0 !important; color: #000 !important; font-size: 12px; display: block !important; }
+            body > *:not(#print-report) { display: none !important; }
+            #print-report { display: table !important; width: 100%; border-collapse: collapse; color: #000; }
+            #print-report thead { display: table-header-group; }
+            #print-report tfoot { display: table-footer-group; }
+            #print-report thead th { text-align: center; font-weight: normal; padding: 0 0 8px 0; border-bottom: 2px solid #10b981; }
+            #print-report thead img { max-height: 50px; width: auto; display: inline-block; }
+            #print-report thead h2 { font-size: 14px; margin: 5px 0 0 0; color: #1e293b; }
+            #print-report tbody td { padding: 0; vertical-align: top; }
+            #print-report tbody tr { break-inside: avoid; page-break-inside: avoid; }
+            #print-report .pr-resumo { padding-top: 12px; }
+            #print-report .pr-resumo h3 { border-bottom: 2px solid #10b981; padding-bottom: 8px; margin: 4px 0 12px 0; color: #065f46; }
+            #print-report .pr-resumo p { margin: 4px 0; }
+            #print-report .pr-titulo { padding: 12px 0 6px 0; color: #065f46; font-weight: 700; font-size: 14px; break-after: avoid; page-break-after: avoid; }
+            #print-report .pr-dia > div { margin-bottom: 0 !important; padding: 0 0 12px 0; break-inside: avoid; page-break-inside: avoid; }
+            #faixaVisualizacao { display: none !important; }
+        }
+        #print-report { display: none; }
         #detalhes-diarios-print { display: none; }
     </style>
 </head>
 <body>
+
+<div id="bancoSelo" class="banco-selo vazio" role="status" aria-live="polite"></div>
 
 <dialog id="modalDialogo">
     <div class="dialog-content">
@@ -265,22 +162,14 @@
     </div>
 </dialog>
 
-<div class="print-logo">
-    <img src="logo.png" alt="Logo Hospiline">
-    <h2 style="color: #1e293b; margin-top: 10px;" data-i18n="printTitle">Relatório Consolidado de Gestão - Rádio-Gestão</h2>
-    <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 15px 0;">
-</div>
-
 <div class="card">
-    <div class="header">
-        <img src="logo.png" alt="Logo Hospiline">
-    </div>
-
+    <div class="header"><img src="logo.png" alt="Logo Hospiline"></div>
     <div class="header-top-row">
         <h2 data-i18n="titlePatientsList">Lista de Pacientes do Dia</h2>
         <div class="lang-selector-container">
             <button type="button" id="btnLangPt" class="lang-btn active" onclick="mudarIdioma('pt')">PT</button>
             <button type="button" id="btnLangEs" class="lang-btn" onclick="mudarIdioma('es')">ES</button>
+            <button type="button" id="btnTema" class="lang-btn" onclick="alternarTema()" title="Alternar tema">🌙 Escuro</button>
         </div>
     </div>
 
@@ -292,7 +181,7 @@
             </div>
             <div>
                 <label for="filtroData" data-i18n="lblDateHistory">Consultar Histórico (Visualização):</label>
-                <input type="date" id="filtroData" onchange="carregarDadosPorData()">
+                <input type="date" id="filtroData" onchange="aoMudarFiltroData()">
             </div>
             <div>
                 <label for="radiofarmaco" data-i18n="lblRadiopharm">Radiofármaco (Isótopo):</label>
@@ -311,11 +200,11 @@
             </div>
             <div>
                 <label for="razaoRotina" data-i18n="lblRazaoRotina">Clínica - Razão (Rrotina) [mCi/kg]:</label>
-                <input type="number" id="razaoRotina" value="0.12" step="0.01" min="0.01" max="1.0" oninput="recalcularFatorAutomatico(); aoDigitarPacientes();" placeholder="Ex: 0.12">
+                <input type="number" id="razaoRotina" value="0.12" step="0.01" min="0.01" max="1.0" oninput="recalcularFatorAutomatico(); aoDigitarPacientes();">
             </div>
             <div>
                 <label for="razaoRIA" id="labelCampoDinamico" data-i18n="lblRazaoRIA">IA - Razão (RIA Padrão) [mCi/kg]:</label>
-                <input type="number" id="razaoRIA" value="0.08" step="0.01" min="0.001" max="1.0" oninput="recalcularFatorAutomatico(); aoDigitarPacientes();" placeholder="Ex: 0.08">
+                <input type="number" id="razaoRIA" value="0.08" step="0.01" min="0.001" max="1.0" oninput="recalcularFatorAutomatico(); aoDigitarPacientes();">
                 <div id="infoFatorTexto" class="info-status-fator">Fator: 0.667 (Economia de 33,3%)</div>
                 <input type="hidden" id="fatorSubtle" value="0.667">
             </div>
@@ -324,13 +213,15 @@
                 <input type="number" id="dosePadraoLote" value="10" step="0.5" min="1" max="50" oninput="aoDigitarPacientes()">
             </div>
             <div style="grid-column: span 3;">
-                <button type="button" onclick="salvarConfiguracoesPadrao()" style="background: #3b82f6; margin-top: 10px; height: 41px;" data-i18n="btnSaveDefaults">Salvar Configuração Padrão</button>
+                <button type="button" id="btnSalvarPadrao" onclick="salvarConfiguracoesPadrao()" style="background: #3b82f6; margin-top: 10px; height: 41px;" data-i18n="btnSaveDefaults">Salvar Configuração Padrão</button>
             </div>
         </div>
     </div>
 
+    <div id="bancoStatusDia" class="banco-status vazio" role="status" aria-live="polite"></div>
+
+    <div id="blocoAdicionarRapido">
     <label data-i18n="lblQuickAdd">Adicionar Paciente Rápido (Máscara automática):</label>
-    
     <div class="input-rapido-grid">
         <div>
             <label style="margin-top:0; font-size:12px;" data-i18n="lblTime">Horário:</label>
@@ -341,12 +232,16 @@
             <input type="number" id="inputPesoRapido" placeholder="Ex: 80">
         </div>
         <div>
+            <label style="margin-top:0; font-size:12px;" data-i18n="lblHeight">Altura (m) - Opcional:</label>
+            <input type="text" id="inputAlturaRapida" placeholder="Ex: 175" maxlength="4" inputmode="numeric" autocomplete="off">
+        </div>
+        <div>
             <label style="margin-top:0; font-size:12px;" data-i18n="lblExam">Exame (Opcional):</label>
             <input type="text" id="inputExameRapido" placeholder="Ex: PET-CT F-18">
         </div>
         <div>
             <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px;">
-                <label style="display: flex; align-items: center; gap: 3px; margin: 0; font-size: 11px; cursor: pointer; white-space: nowrap;">
+                <label style="display: flex; align-items: center; gap: 3px; margin: 0; font-size: 11px; cursor: pointer; white-space: nowrap; color: var(--text-color);">
                     <input type="checkbox" id="chkRiaCustom" onchange="document.getElementById('inputRiaRapida').style.display = this.checked ? 'block' : 'none';">Ria Por Paciente:
                 </label>
                 <input type="number" id="inputRiaRapida" placeholder="0.07" step="0.01" style="display: none; width: 100%; margin-top: 0; padding: 9px;" />
@@ -357,10 +252,11 @@
         </div>
     </div>
 
-    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 8px;" data-i18n="hintQuickAdd">Dica: Digite apenas os números do horário (ex: 0800) que os dois-pontos entram sozinhos.</span>
+    <span style="font-size: 11px; color: var(--secondary-color); display: block; margin-top: 8px;" data-i18n="hintQuickAdd">Dica: Digite apenas os números do horário (ex: 0800) que os dois-pontos entram sozinhos.</span>
+    </div>
 
-    <label for="listaPacientes" style="margin-top: 15px;" data-i18n="lblFullList">Lista Completa (Somente Leitura - Somente Editar e Excluir):</label>
-    <textarea id="listaPacientes" rows="5" oninput="aoDigitarPacientes()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); alert('Para inserir novos pacientes, utilize o botão Adicionar acima.'); }" style="background: #ffffff;" placeholder="Os pacientes inseridos aparecerão aqui..."></textarea>
+    <label for="listaPacientes" style="margin-top: 15px;" data-i18n="lblFullList">Lista Completa (Clique em um paciente para Alterar ou Excluir):</label>
+    <textarea id="listaPacientes" rows="5" oninput="aoDigitarPacientes()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); alert('Para inserir novos pacientes, utilize o botão Adicionar acima.'); }" style="background: var(--card-bg);" placeholder="Os pacientes inseridos aparecerão aqui..."></textarea>
 
     <div class="result" id="resultado">
         <span id="textoResultadoSimulacao" data-i18n="msgWaitingData">Aguardando inserção de dados dos pacientes...</span>
@@ -370,15 +266,14 @@
 
 <div class="card">
     <h3 id="tituloGraficoTeto" data-i18n="titleChart">Curva do Decaimento e Reposições</h3>
-    <p style="font-size: 13px; color: #475569; margin-top: -5px; line-height: 1.4;" data-i18n="legendChart">
-        🔴 <b>Bolas Vermelhas:</b> Pacientes (Mostra peso, dose aplicada e atividade restante). Clicar na Bola Vermelha Remove paciente e Altera Dados.<br>
+    <p style="font-size: 13px; color: var(--secondary-color); margin-top: -5px; line-height: 1.4;" data-i18n="legendChart">
+        🔴 <b>Bolas Vermelhas:</b> Pacientes (Mostra peso, dose aplicada e atividade restante).<br>
+        🟢 <b>Bolas Verdes:</b> Dose Aplicada no Paciente (mCi).<br>
         🔵 <b>Bolas Azuis (Acima):</b> Dose Estoque (Soma a Dose Automática + Resíduo Anterior).<br>
         🟠 <b>Bolas Laranjas (Acima):</b> Doses Extras Manuais. Clicar em qualquer área do gráfico adiciona dose extra.<br>
-        ✨ <b>Passe o mouse em qualquer área do gráfico</b> para ver a hora e o estoque exato. Clique para adicionar ou gerenciar eventos.
+        ✨ <b>Passe o mouse na linha azul:</b> Para ver a hora e o estoque exato.
     </p>
-    <div class="chart-container">
-        <canvas id="graficoDecaimento"></canvas>
-    </div>
+    <div class="chart-container"><canvas id="graficoDecaimento"></canvas></div>
 </div>
 
 <div class="card">
@@ -388,772 +283,540 @@
         <option value="exato" selected data-i18n="optExactTime">Horário Exato (Ex: 08:00, 09:00, 09:30)</option>
         <option value="horaEmHora" data-i18n="optHourly">De Hora em Hora (Antecipado / Consolidado - Ex: 09:00 (2 doses))</option>
     </select>
-
-    <textarea id="listaPedido" rows="6" readonly style="background: #f8fafc; font-family: monospace; margin-top: 10px;" placeholder="A lista de horários aparecerá aqui..."></textarea>
+    <textarea id="listaPedido" rows="6" readonly style="background: var(--input-bg); font-family: monospace; margin-top: 10px;" placeholder="A lista de horários aparecerá aqui..."></textarea>
     <button class="btn-warning" onclick="baixarTxtPedido()" data-i18n="btnDownloadTxt">Baixar Lista em TXT</button>
+    <button class="btn-warning" onclick="imprimirPedido()" style="background:#0ea5e9; margin-top: 10px;" data-i18n="btnPrintOrder">Imprimir Apenas o Pedido</button>
 </div>
 
 <div class="card stats">
-    <div class="card stats">
     <h3><span data-i18n="titleConsolidated">Relatório Consolidado</span> <span id="sync-status" class="loading">Carregando dados...</span></h3>
-    <p><strong data-i18n="lblTotalPatients">Total de Pacientes Atendidos (60 dias):</strong> <span id="stat-total">0</span></p>
+    <p id="avisoRetencao" data-i18n="msgRetention" style="font-size: 12px; color: var(--secondary-color); margin: -8px 0 12px;">Exibindo os últimos 60 dias do histórico.</p>
+    <p><strong data-i18n="lblTotalPatients">Total de Pacientes Atendidos (60 dias):</strong> <span id="stat-total">0</span> <span class="periodo-rel" style="font-size:12px; color:var(--secondary-color);"></span></p>
     <p><strong data-i18n="lblSavedDoses">Doses Economizadas (Estimativa):</strong> <span id="stat-economia">0</span></p>
-    
+    <p><strong data-i18n="lblOrderedSaved">Doses Pedidas e Economizadas (60 dias):</strong> <span id="stat-pedidas-econ">0</span> <span class="periodo-rel" style="font-size:12px; color:var(--secondary-color);"></span></p>
     <p id="dataConsultaPrint" style="display: none; font-weight: 600; color: #065f46; margin-top: 10px;"></p>
-
     <div id="detalhes-diarios-print">
         <h4 style="color: #065f46; margin-bottom: 10px;" data-i18n="titleDailyDetails">Detalhamento Diário (Últimos 60 Dias):</h4>
         <div id="lista-detalhes-print"></div>
     </div>
-    
     <button class="btn-success" onclick="window.print()" style="margin-top: 15px;" data-i18n="btnPrintPdf">Imprimir / Salvar Resumo (PDF)</button>
-    <button class="btn-danger" onclick="zerarBancoNuvem()" style="margin-top: 10px;" data-i18n="btnClearHistory">Zerar / Limpar Histórico Antigo</button>
 </div>
 
-<div class="footer-copyright" data-i18n="footerCopyright">
-    Copyright © 2026 Hospiline. Todos os direitos Reservados - Versão 4.9.6
-</div>
+<table id="print-report"></table>
+
+<div class="footer-copyright" data-i18n="footerCopyright">Copyright © 2026 Hospiline. Todos os direitos Reservados - Versão 4.14.0</div>
 
 <script>
     document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
     document.addEventListener('keydown', function(e) {
-        if (
-            e.key === 'F12' || 
-            (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) ||
-            (e.ctrlKey && (e.key === 'U' || e.key === 'u' || e.key === 'S' || e.key === 's'))
-        ) {
+        if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) || (e.ctrlKey && (e.key === 'U' || e.key === 'u'))) {
+            e.preventDefault(); e.stopPropagation(); return false;
+        }
+        if (e.ctrlKey && (e.key === 'S' || e.key === 's')) {
             e.preventDefault();
-            e.stopPropagation();
+            if (typeof salvarDadosNuvem === 'function') { document.getElementById('syncStatus').innerText = "(Salvando...)"; salvarDadosNuvem(); }
             return false;
         }
+        if (e.ctrlKey && (e.key === 'P' || e.key === 'p')) { e.preventDefault(); window.print(); return false; }
+        if (e.key === 'Escape') { const dlg = document.getElementById('modalDialogo'); if (dlg && dlg.open) { dlg.close(); } return false; }
     });
 
     const i18n = {
         pt: {
-            pageTitle: "Calculadora de Decaimento e Reposição - Rádio-Gestão",
-            printTitle: "Relatório Consolidado de Gestão - Rádio-Gestão",
-            titlePatientsList: "Lista de Pacientes do Dia",
-            lblDateInsertion: "Data de Inserção / Atendimento:",
-            lblDateHistory: "Consultar Histórico (Visualização):",
-            lblRadiopharm: "Radiofármaco (Isótopo):",
-            optFDG: "¹⁸F-FDG (Meia-vida: 109.8 min)",
-            optTc: "⁹⁹ᵐTc - Tecnécio (Meia-vida: 360 min)",
-            optGa: "⁶⁸Ga - Gálio (Meia-vida: 68 min)",
-            optI: "¹³¹I - Iodo (Meia-vida: 8 dias)",
-            optLu: "¹⁷⁷Lu - Lutécio (Meia-vida: 6.64 dias)",
-            optCustom: "Outro (Meia-Vida personalizada)",
-            lblHalfLifeCustom: "Meia-Vida Custom (min):",
-            lblRazaoRotina: "Clínica - Razão (Rrotina) [mCi/kg]:",
-            lblRazaoRIA: "IA - Razão (RIA Padrão) [mCi/kg]:",
-            lblBatchDose: "Dose Inicial do Lote (mCi):",
-            btnSaveDefaults: "Salvar Configuração Padrão",
-            lblQuickAdd: "Adicionar Paciente Rápido (Máscara automática):",
-            phQuickTime: "Horário (Ex: 0730)",
-            phQuickWeight: "Peso em kg (Ex: 80)",
-            phQuickExam: "Exame (Opcional)",
-            btnAddQuick: "+ Adicionar Paciente",
-            hintQuickAdd: "Dica: Digite apenas os números do horário (ex: 0800) que os dois-pontos entram sozinhos.",
-            lblFullList: "Lista Completa (Somente Leitura - Somente Editar e Excluir):",
-            msgWaitingData: "Aguardando inserção de dados dos pacientes...",
-            titleChart: "Curva do Decaimento e Reposições",
-            legendChart: "🔴 <b>Bolas Vermelhas:</b> Pacientes (Mostra peso, dose aplicada e atividade restante). Clicar na Bola Vermelha Remove paciente e Altera Dados.<br>🔵 <b>Bolas Azuis (Acima):</b> Dose Estoque (Soma a Dose Automática + Resíduo Anterior). <br>🟠 <b>Bolas Laranjas (Acima):</b> Doses Extras Manuais. Clicar em qualquer área do gráfico adiciona dose extra<</br>✨ <b>Passe o mouse em qualquer área do gráfico</b> para ver a hora e o estoque exato. Clique para adicionar ou gerenciar eventos.",
-            titleOrderList: "Lista para Pedido (Distribuidora - TXT)",
-            lblOrderRule: "Regra de Horário para Distribuidora:",
-            optExactTime: "Horário Exato (Ex: 08:00, 09:00, 09:30)",
-            optHourly: "De Hora em Hora (Antecipado / Consolidado - Ex: 09:00 (2 doses))",
-            btnDownloadTxt: "Baixar Lista em TXT",
-            titleConsolidated: "Relatório Consolidado",
-            lblTotalPatients: "Total de Pacientes Atendidos (60 dias):",
-            lblSavedDoses: "Doses Economizadas (Estimativa):",
-            titleDailyDetails: "Detalhamento Diário (Últimos 60 Dias):",
-            btnPrintPdf: "Imprimir / Salvar Resumo (PDF)",
-            btnClearHistory: "Zerar / Limpar Histórico Antigo",
-            footerCopyright: "Copyright © 2026 Hospiline. Todos os direitos Reservados - Versão 4.9.6",
-            btnCancel: "Cancelar",
-            btnOk: "OK",
-            saving: "(Salvando...)",
-            saved: "(Salvo na nuvem)",
-            typing: "(Digitando...)",
-            synchronized: "(Sincronizado)",
-            loading: "Carregando dados...",
-            errSave: "(Erro ao salvar)",
-            errLoad: "(Erro ao carregar)",
-            savingsText: "Fator: {fator} (Economia de {val}% da dose)",
-            increaseText: "Fator: {fator} (Aumento de {val}% da dose)",
-            standardDoseText: "Factor: 1.00 (Dose Padrão)",
+            pageTitle: "Calculadora de Decaimento e Reposição - Rádio-Gestão", printTitle: "Relatório Consolidado de Gestão - Rádio-Gestão",
+            titlePatientsList: "Lista de Pacientes do Dia", lblDateInsertion: "Data de Inserção / Atendimento:", lblDateHistory: "Consultar Histórico (Visualização):",
+            lblRadiopharm: "Radiofármaco (Isótopo):", optFDG: "¹⁸F-FDG (Meia-vida: 109.8 min)", optTc: "⁹⁹ᵐTc - Tecnécio (Meia-vida: 360 min)", optGa: "⁶⁸Ga - Gálio (Meia-vida: 68 min)", optI: "¹³¹I - Iodo (Meia-vida: 8 dias)", optLu: "¹⁷⁷Lu - Lutécio (Meia-vida: 6.64 dias)", optCustom: "Outro (Meia-Vida personalizada)",
+            lblHalfLifeCustom: "Meia-Vida Custom (min):", lblRazaoRotina: "Clínica - Razão (Rrotina) [mCi/kg]:", lblRazaoRIA: "IA - Razão (RIA Padrão) [mCi/kg]:", lblBatchDose: "Dose Inicial do Lote (mCi):", btnSaveDefaults: "Salvar Configuração Padrão",
+            lblQuickAdd: "Adicionar Paciente Rápido (Máscara automática):", phQuickTime: "Horário (Ex: 0730)", phQuickWeight: "Peso em kg (Ex: 80)", phQuickExam: "Exame (Opcional)", btnAddQuick: "+ Adicionar Paciente", hintQuickAdd: "Dica: Digite apenas os números do horário (ex: 0800) que os dois-pontos entram sozinhos.",
+            lblFullList: "Lista Completa (Clique em um paciente para Alterar ou Excluir):", msgWaitingData: "Aguardando inserção de dados dos pacientes...",
+            titleChart: "Curva do Decaimento e Reposições", legendChart: "🔴 <b>Bolas Vermelhas:</b> Pacientes (Mostra peso, dose aplicada e atividade restante).<br>🟢 <b>Bolas Verdes:</b> Dose Aplicada no Paciente (mCi).<br>🔵 <b>Bolas Azuis (Acima):</b> Dose Estoque (Soma a Dose Automática + Resíduo Anterior).<br>🟠 <b>Bolas Laranjas (Acima):</b> Doses Extras Manuais. Clicar em qualquer área do gráfico adiciona dose extra.<br>✨ <b>Passe o mouse na linha azul:fico</b> Para ver a hora e o estoque exato.",
+            titleOrderList: "Lista para Pedido (Distribuidora - TXT)", lblOrderRule: "Regra de Horário para Distribuidora:", optExactTime: "Horário Exato (Ex: 08:00, 09:00, 09:30)", optHourly: "De Hora em Hora (Antecipado / Consolidado - Ex: 09:00 (2 doses))", btnDownloadTxt: "Baixar Lista em TXT", btnPrintOrder: "Imprimir Apenas o Pedido",
+            titleConsolidated: "Relatório Consolidado", lblTotalPatients: "Total de Pacientes Atendidos (60 dias):", lblSavedDoses: "Doses Economizadas (Estimativa):", lblOrderedSaved: "Doses Pedidas e Economizadas (60 dias):", titleDailyDetails: "Detalhamento Diário (Últimos 60 Dias):", btnPrintPdf: "Imprimir / Salvar Resumo (PDF)",
+            footerCopyright: "Copyright © 2026 Hospiline. Todos os direitos Reservados - Versão 4.14.0", btnCancel: "Cancelar", btnOk: "OK", btnDarkMode: "🌙 Escuro", btnLightMode: "☀️ Claro",
+            saving: "(Salvando...)", saved: "(Salvo na nuvem)", typing: "(Digitando...)", synchronized: "(Sincronizado)", loading: "Carregando dados...", errSave: "(Erro ao salvar)", errLoad: "(Erro ao carregar)",
+            savingsText: "Fator: {fator} (Economia de {val}% da dose)", increaseText: "Fator: {fator} (Aumento de {val}% da dose)", standardDoseText: "Factor: 1.00 (Dose Padrão)",
             simCompleted: "Simulação concluída! (Razão Rotina: <strong>{rotina}</strong> | RIA: <strong>{ria}</strong> | Lote: <strong>{a0} mCi</strong>)<br><strong>Pedidos:</strong> {qtd} | <strong>Economia do dia:</strong> {econ}",
-            patientsAttended: "pacientes atendidos",
-            noRecords: "Nenhum registro nos últimos 60 dias.",
-            datasetRemaining: "Atividade Restante A(t) [mCi]",
-            datasetPatients: "Pacientes",
-            datasetStock: "Dose Estoque",
-            datasetExtra: "Doses Extras",
-            chartXTitle: "Horário Proporcional (🔴 Pacientes | 🔵 Dose Estoque | 🟠 Doses Extras)",
-            chartYTitle: "Atividade (mCi)"
+            patientsAttended: "pacientes atendidos", noRecords: "Nenhum registro nos últimos 60 dias.", datasetRemaining: "Atividade Restante A(t) [mCi]", datasetPatients: "Pacientes", datasetStock: "Dose Estoque", datasetExtra: "Doses Extras",
+            chartXTitle: "Horário Proporcional (🔴 Pacientes | 🟢 Dose Aplicada | 🔵 Dose Estoque | 🟠 Doses Extras)", chartYTitle: "Atividade (mCi)",
+            lblHeight: "Altura (m) - Opcional:", phQuickHeight: "Altura em m (Ex: 175)", msgRetention: "Exibindo os últimos 60 dias do histórico.",
+            btnRetry: "Tentar novamente",
+            seloOk: "✅ BANCO GRAVADO — {data} às {hora}", seloSemHora: "✅ BANCO GRAVADO — {data}", seloErro: "❌ NÃO GRAVOU o dia {data} — {motivo}", seloSalvando: "⏳ Gravando o dia {data}...", seloPendente: "✏️ Aguardando gravar o dia {data}...", seloVazio: "ℹ️ Sem dados gravados no banco em {data}", seloOffline: " | ⚠️ sem conexão",
+            bancoSalvo: "✅ Banco SALVO — dia {data} gravado às {hora}", bancoSalvoSemHora: "✅ Banco: dia {data} gravado (sem horário registrado)",
+            bancoSalvando: "⏳ Gravando o dia {data} no banco...", bancoPendente: "✏️ Alterações do dia {data} ainda não enviadas ao banco...",
+            bancoErro: "❌ ERRO: o dia {data} NÃO foi salvo no banco ({motivo}). Os dados estão guardados neste navegador e serão reenviados automaticamente.",
+            bancoVazio: "ℹ️ Nenhum dado gravado no banco para o dia {data}.", bancoOffline: "⚠️ Sem conexão com o banco. As alterações serão enviadas quando a conexão voltar.",
+            errTimeout: "sem resposta do banco: conexão lenta ou offline", errPermissao: "permissão negada pelas regras do banco", errGenerico: "erro desconhecido", errPendenteLocal: "dados de uma sessão anterior que não chegaram ao banco"
         },
         es: {
-            pageTitle: "Calculadora de Decaimiento y Reposición - Radio-Gestión",
-            printTitle: "Informe Consolidado de Gestión - Radio-Gestión",
-            titlePatientsList: "Lista de Pacientes del Día",
-            lblDateInsertion: "Fecha de Inserción / Atención:",
-            lblDateHistory: "Consultar Historial (Vista):",
-            lblRadiopharm: "Radiofármaco (Isótopo):",
-            optFDG: "¹⁸F-FDG (Semivida: 109.8 min)",
-            optTc: "⁹⁹ᵐTc - Tecnecio (Semivida: 360 min)",
-            optGa: "⁶⁸Ga - Galio (Semivida: 68 min)",
-            optI: "¹³¹I - Yodo (Semivida: 8 días)",
-            optLu: "¹⁷⁷Lu - Lutecio (Semivida: 6.64 días)",
-            optCustom: "Otro (Semivida personalizada)",
-            lblHalfLifeCustom: "Semivida Personalizada (min):",
-            lblRazaoRotina: "Clínica - Relación actividad/masa (Rrotina) [mCi/kg]:",
-            lblRazaoRIA: "IA - Relación actividad/masa (RIA Estándar) [mCi/kg]:",
-            lblBatchDose: "Dosis Inicial del Lote (mCi):",
-            btnSaveDefaults: "Guardar Config en BD",
-            lblQuickAdd: "Agregar Paciente Rápido (Máscara auto):",
-            phQuickTime: "Hora (Ej: 0730)",
-            phQuickWeight: "Peso en kg (Ej: 80)",
-            phQuickExam: "Estudio (Opcional)",
-            btnAddQuick: "+ Agregar Paciente",
-            hintQuickAdd: "Consejo: Ingrese solo números de hora (ej: 0800) y dos puntos se añaden solos.",
-            lblFullList: "Lista Completa (Solo Lectura - Solo Edita y Elimina):",
-            msgWaitingData: "Esperando ingreso de datos de pacientes...",
-            titleChart: "Curva de Decaimiento y Reposiciones",
-            legendChart: "🔴 <b>Bolas Rojas:</b> Pacientes (Muestra peso, dosis aplicada y actividad restante).<br>🔵 <b>Bolas Azules (Arriba):</b> Dosis Stock (Soma Dosis Auto + Residuo Anterior).<br>🟠 <b>Bolas Naranjas (Arriba):</b> Dosis Extras Manuales.<br>✨ <b>Pase el cursor en el gráfico</b> para ver hora y stock exacto. Clic para añadir o gestionar eventos.",
-            titleOrderList: "Lista para Pedido (Distribuidora - TXT)",
-            lblOrderRule: "Regra de Horario para Distribuidora:",
-            optExactTime: "Horario Exacto (Ej: 08:00, 09:00, 09:30)",
-            optHourly: "Cada Hora (Anticipado / Consolidado - Ej: 09:00 (2 doses))",
-            btnDownloadTxt: "Descargar Lista en TXT",
-            titleConsolidated: "Informe Consolidado",
-            lblTotalPatients: "Total de Pacientes Atendidos (60 días):",
-            lblSavedDoses: "Dosis Ahorradas (Estimación):",
-            titleDailyDetails: "Detalle Diario (Últimos 60 Días):",
-            btnPrintPdf: "Imprimir / Guardar Resumen (PDF)",
-            btnClearHistory: "Borrar / Limpiar Historial Antiguo",
-            footerCopyright: "Copyright © 2026 Hospiline. Todos los derechos reservados - Versão 4.9.6",
-            btnCancel: "Cancelar",
-            btnOk: "Aceptar",
-            saving: "(Guardando...)",
-            saved: "(Guardado en la nube)",
-            typing: "(Escribiendo...)",
-            synchronized: "(Sincronizado)",
-            loading: "Cargando datos...",
-            errSave: "(Error al guardar)",
-            errLoad: "(Error al cargar)",
-            savingsText: "Factor: {fator} (Ahorro de {val}% de la dosis)",
-            increaseText: "Factor: {fator} (Aumento de {val}% de la dosis)",
-            standardDoseText: "Factor: 1.00 (Dosis Estándar)",
+            pageTitle: "Calculadora de Decaimiento y Reposición - Radio-Gestión", printTitle: "Informe Consolidado de Gestión - Radio-Gestión",
+            titlePatientsList: "Lista de Pacientes del Día", lblDateInsertion: "Fecha de Inserción / Atención:", lblDateHistory: "Consultar Historial (Vista):",
+            lblRadiopharm: "Radiofármaco (Isótopo):", optFDG: "¹⁸F-FDG (Semivida: 109.8 min)", optTc: "⁹⁹ᵐTc - Tecnecio (Semivida: 360 min)", optGa: "⁶⁸Ga - Galio (Semivida: 68 min)", optI: "¹³¹I - Yodo (Semivida: 8 días)", optLu: "¹⁷⁷Lu - Lutecio (Semivida: 6.64 días)", optCustom: "Otro (Semivida personalizada)",
+            lblHalfLifeCustom: "Semivida Personalizada (min):", lblRazaoRotina: "Clínica - Relación actividad/masa (Rrotina) [mCi/kg]:", lblRazaoRIA: "IA - Relación actividad/masa (RIA Estándar) [mCi/kg]:", lblBatchDose: "Dosis Inicial del Lote (mCi):", btnSaveDefaults: "Guardar Config en BD",
+            lblQuickAdd: "Agregar Paciente Rápido (Máscara auto):", phQuickTime: "Hora (Ej: 0730)", phQuickWeight: "Peso en kg (Ej: 80)", phQuickExam: "Estudio (Opcional)", btnAddQuick: "+ Agregar Paciente", hintQuickAdd: "Consejo: Ingrese solo números de hora (ej: 0800) y dos puntos se añaden solos.",
+            lblFullList: "Lista Completa (Haga clic en un paciente para Editar o Eliminar):", msgWaitingData: "Esperando ingreso de datos de pacientes...",
+            titleChart: "Curva de Decaimiento y Reposiciones", legendChart: "🔴 <b>Bolas Rojas:</b> Pacientes (Muestra peso, dosis aplicada y actividad restante).<br>🟢 <b>Bolas Verdes:</b> Dosis Aplicada en el Paciente (mCi).<br>🔵 <b>Bolas Azules (Arriba):</b> Dosis Stock.<br>🟠 <b>Bolas Naranjas (Arriba):</b> Dosis Extras Manuales.<br>✨ <b>Pase el cursor sobre la línia azul:</b> Para ver hora y stock exacto.",
+            titleOrderList: "Lista para Pedido (Distribuidora - TXT)", lblOrderRule: "Regra de Horario para Distribuidora:", optExactTime: "Horario Exacto", optHourly: "Cada Hora (Consolidado)", btnDownloadTxt: "Descargar Lista en TXT", btnPrintOrder: "Imprimir Solo Pedido",
+            titleConsolidated: "Informe Consolidado", lblTotalPatients: "Total de Pacientes Atendidos (60 días):", lblSavedDoses: "Dosis Ahorradas (Estimación):", lblOrderedSaved: "Dosis Pedidas y Ahorradas (60 días):", titleDailyDetails: "Detalle Diario (Últimos 60 Días):", btnPrintPdf: "Imprimir / Guardar Resumen (PDF)",
+            footerCopyright: "Copyright © 2026 Hospiline. Todos los derechos reservados - Versão 4.14.0", btnCancel: "Cancelar", btnOk: "Aceptar", btnDarkMode: "🌙 Oscuro", btnLightMode: "☀️ Claro",
+            saving: "(Guardando...)", saved: "(Guardado en la nube)", typing: "(Escribiendo...)", synchronized: "(Sincronizado)", loading: "Cargando datos...", errSave: "(Error al guardar)", errLoad: "(Error al cargar)",
+            savingsText: "Factor: {fator} (Ahorro de {val}% de la dosis)", increaseText: "Factor: {fator} (Aumento de {val}% de la dosis)", standardDoseText: "Factor: 1.00 (Dosis Estándar)",
             simCompleted: "¡Simulación completada! (Rotina: <strong>{rotina}</strong> | RIA: <strong>{ria}</strong> | Lote: <strong>{a0} mCi</strong>)<br><strong>Pedidos:</strong> {qtd} | <strong>Ahorro del día:</strong> {econ}",
-            patientsAttended: "pacientes atendidos",
-            noRecords: "Sin registros en los últimos 60 días.",
-            datasetRemaining: "Actividad Restante A(t) [mCi]",
-            datasetPatients: "Pacientes",
-            datasetStock: "Dosis Stock",
-            datasetExtra: "Dosis Extras",
-            chartXTitle: "Horario Proporcional (🔴 Pacientes | 🔵 Dosis Stock | 🟠 Dosis Extras)",
-            chartYTitle: "Actividad (mCi)"
+            patientsAttended: "pacientes atendidos", noRecords: "Sin registros en los últimos 60 días.", datasetRemaining: "Actividad Restante A(t) [mCi]", datasetPatients: "Pacientes", datasetStock: "Dosis Stock", datasetExtra: "Dosis Extras",
+            chartXTitle: "Horario Proporcional (🔴 Pacientes | 🟢 Dosis Aplicada | 🔵 Dosis Stock | 🟠 Dosis Extras)", chartYTitle: "Actividad (mCi)",
+            lblHeight: "Altura (m) - Opcional:", phQuickHeight: "Altura en m (Ej: 175)", msgRetention: "Se muestran los últimos 60 días del historial.",
+            btnRetry: "Reintentar",
+            seloOk: "✅ BANCO GUARDADO — {data} a las {hora}", seloSemHora: "✅ BANCO GUARDADO — {data}", seloErro: "❌ NO GUARDÓ el día {data} — {motivo}", seloSalvando: "⏳ Grabando el día {data}...", seloPendente: "✏️ Esperando grabar el día {data}...", seloVazio: "ℹ️ Sin datos grabados en el banco en {data}", seloOffline: " | ⚠️ sin conexión",
+            bancoSalvo: "✅ Banco GUARDADO — día {data} grabado a las {hora}", bancoSalvoSemHora: "✅ Banco: día {data} grabado (sin hora registrada)",
+            bancoSalvando: "⏳ Grabando el día {data} en el banco...", bancoPendente: "✏️ Cambios del día {data} aún no enviados al banco...",
+            bancoErro: "❌ ERROR: el día {data} NO se guardó en el banco ({motivo}). Los datos están guardados en este navegador y se reenviarán automáticamente.",
+            bancoVazio: "ℹ️ No hay datos grabados en el banco para el día {data}.", bancoOffline: "⚠️ Sin conexión con el banco. Los cambios se enviarán cuando vuelva la conexión.",
+            errTimeout: "sin respuesta del banco: conexión lenta u offline", errPermissao: "permiso denegado por las reglas del banco", errGenerico: "error desconocido", errPendenteLocal: "datos de una sesión anterior que no llegaron al banco"
         }
     };
 
     let idiomaAtual = 'pt';
-
-    function mudarIdioma(lang) {
-        if (!i18n[lang]) return;
-        idiomaAtual = lang;
-
-        if (estado.banco) {
-            estado.banco.idiomaGlobal = lang;
-            salvarDadosNuvem();
-        }
-
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (i18n[lang][key]) {
-                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-                    el.placeholder = i18n[lang][key];
-                } else {
-                    el.innerHTML = i18n[lang][key];
-                }
-            }
-        });
-
-        document.getElementById('inputHoraRapida').placeholder = i18n[lang].phQuickTime;
-        document.getElementById('inputPesoRapido').placeholder = i18n[lang].phQuickWeight;
-        document.getElementById('inputExameRapido').placeholder = i18n[lang].phQuickExam;
-        
-        document.getElementById('btnLangPt').classList.remove('active');
-        document.getElementById('btnLangEs').classList.remove('active');
-
-        if (lang === 'pt') document.getElementById('btnLangPt').classList.add('active');
-        if (lang === 'es') document.getElementById('btnLangEs').classList.add('active');
-
-        recalcularFatorAutomatico();
-        atualizarRelatorioConsolidado();
-        processarSimulacaoCompleta();
-    }
-
+    let temaEscuro = false;
     const DIAS_HISTORICO = 60;
-
-    const estado = {
-        banco: { historicoDias: {}, idiomaGlobal: 'pt', configuracoesGlobais: {} },
-        cache: {
-            reposicoesExtras: {},
-            overridesAuto: {}
-        },
-        pacientes: [],
-        salvando: false,
-        carregandoRemoto: false
-    };
-
+    const estado = { banco: { historicoDias: {}, idiomaGlobal: 'pt', configuracoesGlobais: {}, temaEscuro: false }, cache: { reposicoesExtras: {}, overridesAuto: {} }, pacientes: [], salvando: false, carregandoRemoto: false, falhas: {}, motivos: {}, fase: {} };
     let meuGrafico = null;
     let temporizadorSalvamento = null;
+
+    function alternarTema() {
+        temaEscuro = !temaEscuro; aplicarTema(temaEscuro);
+        if (estado.banco) { estado.banco.temaEscuro = temaEscuro; salvarPreferencias(); }
+    }
+
+    function aplicarTema(escuro) {
+        if (escuro) { document.body.classList.add('dark-mode'); } else { document.body.classList.remove('dark-mode'); }
+        const btn = document.getElementById('btnTema');
+        if (btn) { btn.innerText = escuro ? i18n[idiomaAtual].btnLightMode : i18n[idiomaAtual].btnDarkMode; }
+        if (meuGrafico) {
+            const gridColor = escuro ? '#334155' : '#e2e8f0'; const textColor = escuro ? '#e2e8f0' : '#1e293b';
+            if (meuGrafico.options.scales) {
+                meuGrafico.options.scales.x.ticks.color = textColor; meuGrafico.options.scales.y.ticks.color = textColor;
+                meuGrafico.options.scales.x.title.color = textColor; meuGrafico.options.scales.y.title.color = textColor;
+                meuGrafico.options.scales.x.grid = meuGrafico.options.scales.x.grid || {}; meuGrafico.options.scales.y.grid = meuGrafico.options.scales.y.grid || {};
+                meuGrafico.options.scales.x.grid.color = gridColor; meuGrafico.options.scales.y.grid.color = gridColor;
+            }
+            meuGrafico.update();
+        }
+    }
+
+    function mudarIdioma(lang) {
+        if (!i18n[lang]) return; idiomaAtual = lang;
+        if (estado.banco) { estado.banco.idiomaGlobal = lang; salvarPreferencias(); }
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (i18n[lang][key]) { if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { el.placeholder = i18n[lang][key]; } else { el.innerHTML = i18n[lang][key]; } }
+        });
+        document.getElementById('inputHoraRapida').placeholder = i18n[lang].phQuickTime; document.getElementById('inputPesoRapido').placeholder = i18n[lang].phQuickWeight; document.getElementById('inputExameRapido').placeholder = i18n[lang].phQuickExam; document.getElementById('inputAlturaRapida').placeholder = i18n[lang].phQuickHeight;
+        document.getElementById('btnLangPt').classList.remove('active'); document.getElementById('btnLangEs').classList.remove('active');
+        if (lang === 'pt') document.getElementById('btnLangPt').classList.add('active'); if (lang === 'es') document.getElementById('btnLangEs').classList.add('active');
+        aplicarTema(temaEscuro); recalcularFatorAutomatico(); atualizarRelatorioConsolidado(); processarSimulacaoCompleta(); renderBancoStatus();
+    }
 
     const pluginLinhasTracejadasVertical = {
         id: 'linhasTracejadasVertical',
         afterDraw(chart) {
-            const { ctx, scales: { x, y } } = chart;
-            const datasets = chart.data.datasets;
-            
-            [2, 3].forEach(dsIndex => {
+            const { ctx, scales: { x, y } } = chart; const datasets = chart.data.datasets;
+            [2, 3, 4].forEach(dsIndex => {
                 if (!datasets[dsIndex]) return;
                 const meta = chart.getDatasetMeta(dsIndex);
                 meta.data.forEach(point => {
                     if (point.x !== undefined && point.y !== undefined && !point.skip) {
-                        ctx.save();
-                        ctx.beginPath();
-                        ctx.setLineDash([5, 5]);
-                        ctx.lineWidth = 1.2;
-                        ctx.strokeStyle = dsIndex === 2 ? 'rgba(59, 130, 246, 0.7)' : 'rgba(245, 158, 11, 0.7)';
-                        ctx.moveTo(point.x, y.bottom);
-                        ctx.lineTo(point.x, point.y);
-                        ctx.stroke();
-                        ctx.restore();
+                        ctx.save(); ctx.beginPath();
+                        if (dsIndex === 2) { ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(59, 130, 246, 0.7)'; }
+                        else if (dsIndex === 3) { ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)'; }
+                        else if (dsIndex === 4) { ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)'; }
+                        ctx.lineWidth = 1.2; ctx.moveTo(point.x, y.bottom); ctx.lineTo(point.x, point.y); ctx.stroke(); ctx.restore();
                     }
                 });
             });
         }
     };
 
-    function getBancoRef() {
-        if (!window.fbDb) return null;
-        return window.fbRef(window.fbDb, 'calculadoraDecaimento/banco');
-    }
+    function getBancoRef() { if (!window.fbDb) return null; return window.fbRef(window.fbDb, 'calculadoraDecaimento/banco'); }
 
     function abrirDialogo({ titulo, mensagem, inputs = [] }) {
         return new Promise((resolve) => {
             const dlg = document.getElementById('modalDialogo');
-            document.getElementById('dialogTitulo').innerText = titulo || 'Confirmação';
-            document.getElementById('dialogMensagem').innerText = mensagem || '';
-            const container = document.getElementById('dialogInputs');
-            container.innerHTML = '';
+            document.getElementById('dialogTitulo').innerText = titulo || 'Confirmação'; document.getElementById('dialogMensagem').innerText = mensagem || '';
+            const container = document.getElementById('dialogInputs'); container.innerHTML = '';
             inputs.forEach((inp, i) => {
-                const div = document.createElement('div');
-                div.className = 'dialog-input';
-                if (inp.label) {
-                    const lbl = document.createElement('label');
-                    lbl.innerText = inp.label;
-                    div.appendChild(lbl);
-                }
-                const el = document.createElement('input');
-                el.type = inp.type || 'text';
-                el.value = inp.value ?? '';
-                if (inp.placeholder) el.placeholder = inp.placeholder;
-                el.id = `dialogInput_${i}`;
-                div.appendChild(el);
-                container.appendChild(div);
+                const div = document.createElement('div'); div.className = 'dialog-input';
+                if (inp.label) { const lbl = document.createElement('label'); lbl.innerText = inp.label; div.appendChild(lbl); }
+                const el = document.createElement('input'); el.type = inp.type || 'text'; el.value = inp.value ?? '';
+                if (inp.placeholder) el.placeholder = inp.placeholder; el.id = `dialogInput_${i}`; div.appendChild(el); container.appendChild(div);
             });
-
-            const btnOk = document.getElementById('dialogBtnOk');
-            const btnCancel = document.getElementById('dialogBtnCancelar');
-
-            const cleanup = () => {
-                btnOk.onclick = null;
-                btnCancel.onclick = null;
-                dlg.onclose = null;
-            };
-
-            btnOk.onclick = () => {
-                const valores = inputs.map((_, i) => document.getElementById(`dialogInput_${i}`).value);
-                cleanup();
-                dlg.close();
-                resolve({ confirmado: true, valores });
-            };
-            btnCancel.onclick = () => {
-                cleanup();
-                dlg.close();
-                resolve({ confirmado: false, valores: [] });
-            };
-            dlg.onclose = () => {
-                cleanup();
-                resolve({ confirmado: false, valores: [] });
-            };
-
-            if (dlg.open) dlg.close();
-            dlg.showModal();
-            if (inputs.length > 0) {
-                const primeiro = document.getElementById('dialogInput_0');
-                if (primeiro) primeiro.focus();
-            }
+            const btnOk = document.getElementById('dialogBtnOk'); const btnCancel = document.getElementById('dialogBtnCancelar');
+            const cleanup = () => { btnOk.onclick = null; btnCancel.onclick = null; dlg.onclose = null; dlg.onclick = null; };
+            btnOk.onclick = () => { const valores = inputs.map((_, i) => document.getElementById(`dialogInput_${i}`).value); cleanup(); dlg.close(); resolve({ confirmado: true, valores }); };
+            btnCancel.onclick = () => { cleanup(); dlg.close(); resolve({ confirmado: false, valores: [] }); };
+            dlg.onclose = () => { cleanup(); resolve({ confirmado: false, valores: [] }); };
+            dlg.onclick = (ev) => { if (ev.target === dlg) { cleanup(); dlg.close(); resolve({ confirmado: false, valores: [] }); } };
+            if (dlg.open) dlg.close(); dlg.showModal();
+            if (inputs.length > 0) { const primeiro = document.getElementById('dialogInput_0'); if (primeiro) primeiro.focus(); }
         });
     }
 
     function iniciarEscutaTempoReal() {
         const statusEl = document.getElementById('sync-status');
-        statusEl.innerText = "Carregando dados...";
-        statusEl.className = "loading";
-
-        if (!window.fbDb || !window.fbOnValue) {
-            statusEl.innerText = "(Erro de conexão Firebase)";
-            statusEl.className = "sync-status";
-            return;
-        }
-
+        if (!window.fbDb || !window.fbOnValue) { statusEl.innerText = "(Erro de conexão Firebase)"; statusEl.className = "sync-status"; return; }
+        statusEl.innerText = "Carregando dados..."; statusEl.className = "loading";
         window.fbOnValue(getBancoRef(), (snapshot) => {
-            if (snapshot.exists()) {
-                estado.banco = snapshot.val() || { historicoDias: {}, idiomaGlobal: 'pt', configuracoesGlobais: {} };
-                limparHistoricoAntigoNoBanco();
-            } else {
-                estado.banco = { historicoDias: {}, idiomaGlobal: 'pt', configuracoesGlobais: {} };
-            }
-
-            if (estado.banco.idiomaGlobal && estado.banco.idiomaGlobal !== idiomaAtual) {
-                mudarIdioma(estado.banco.idiomaGlobal);
-            }
-
+            if (snapshot.exists()) { estado.banco = snapshot.val() || { historicoDias: {}, idiomaGlobal: 'pt', configuracoesGlobais: {}, temaEscuro: false }; }
+            else { estado.banco = { historicoDias: {}, idiomaGlobal: 'pt', configuracoesGlobais: {}, temaEscuro: false }; }
+            if (estado.banco.idiomaGlobal && estado.banco.idiomaGlobal !== idiomaAtual) { mudarIdioma(estado.banco.idiomaGlobal); }
+            if (estado.banco.temaEscuro !== undefined) { temaEscuro = !!estado.banco.temaEscuro; aplicarTema(temaEscuro); }
             if (estado.banco.configuracoesGlobais) {
                 const cfg = estado.banco.configuracoesGlobais;
-                if (cfg.dosePadraoLote && document.activeElement !== document.getElementById('dosePadraoLote')) {
-                    document.getElementById('dosePadraoLote').value = cfg.dosePadraoLote;
-                }
-                if (cfg.razaoRotina && document.activeElement !== document.getElementById('razaoRotina')) {
-                    document.getElementById('razaoRotina').value = cfg.razaoRotina;
-                }
-                if (cfg.razaoRIA && document.activeElement !== document.getElementById('razaoRIA')) {
-                    document.getElementById('razaoRIA').value = cfg.razaoRIA;
-                }
-                if (cfg.radiofarmaco) {
-                    document.getElementById('radiofarmaco').value = cfg.radiofarmaco;
-                    aoMudarRadiofarmaco();
-                }
-                if (cfg.meiaVidaCustom && document.activeElement !== document.getElementById('meiaVidaCustom')) {
-                    document.getElementById('meiaVidaCustom').value = cfg.meiaVidaCustom;
-                }
+                if (cfg.dosePadraoLote && document.activeElement !== document.getElementById('dosePadraoLote')) { document.getElementById('dosePadraoLote').value = cfg.dosePadraoLote; }
+                if (cfg.razaoRotina && document.activeElement !== document.getElementById('razaoRotina')) { document.getElementById('razaoRotina').value = cfg.razaoRotina; }
+                if (cfg.razaoRIA && document.activeElement !== document.getElementById('razaoRIA')) { document.getElementById('razaoRIA').value = cfg.razaoRIA; }
+                if (cfg.radiofarmaco) { document.getElementById('radiofarmaco').value = cfg.radiofarmaco; aoMudarRadiofarmaco(); }
+                if (cfg.meiaVidaCustom && document.activeElement !== document.getElementById('meiaVidaCustom')) { document.getElementById('meiaVidaCustom').value = cfg.meiaVidaCustom; }
             }
-            
-            recalcularFatorAutomatico();
-            atualizarRelatorioConsolidado();
-            
-            // BLINDAGEM: Só carrega os dados para a tela se o filtro de data já estiver preenchido
+            recalcularFatorAutomatico(); atualizarRelatorioConsolidado();
             const filtroDataEl = document.getElementById('filtroData');
-            if (filtroDataEl && filtroDataEl.value && document.activeElement !== document.getElementById('listaPacientes') && !estado.salvando) {
-                carregarDadosPorData();
-            }
-            
-            statusEl.innerText = "(Sincronizado)";
-            statusEl.className = "sync-status";
-        }, (error) => {
-            console.error("Erro ao sincronizar com o Firebase:", error);
-            statusEl.innerText = "(Erro ao carregar)";
-            statusEl.className = "sync-status";
-        });
+            if (filtroDataEl && filtroDataEl.value && document.activeElement !== document.getElementById('listaPacientes') && !estado.salvando && !estado.falhas[filtroDataEl.value]) { carregarDadosPorData(); }
+            renderBancoStatus();
+            statusEl.innerText = "(Sincronizado)"; statusEl.className = "sync-status";
+        }, (error) => { console.error("Erro Firebase:", error); statusEl.innerText = "(Erro ao carregar)"; statusEl.className = "sync-status"; });
     }
 
-    function limparHistoricoAntigoNoBanco() {
-        if (!estado.banco || !estado.banco.historicoDias) return;
-        
-        const hoje = new Date();
-        let houveRemocao = false;
+    function dataLocalStr(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    // ====================================================================
+    //  CONTROLE DE GRAVAÇÃO NO BANCO (por dia)
+    //  - Cada dia guarda o horário em que foi gravado (campo "salvoEm").
+    //  - Se a gravação falhar, o dia fica marcado como ERRO, os dados ficam
+    //    guardados no navegador e são reenviados automaticamente.
+    // ====================================================================
+    const TIMEOUT_SALVAR_MS = 12000;
+    const INTERVALO_RETRY_MS = 15000;
+    const CHAVE_PENDENTES = 'radioGestaoPendentes';
+    let timerRetry = null;
+    let reenviando = false;
 
-        Object.keys(estado.banco.historicoDias).forEach(dataStr => {
-            const dataReg = new Date(dataStr + 'T00:00:00');
-            const diffTime = hoje - dataReg;
-            const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-            if (diffDays > DIAS_HISTORICO) {
-                delete estado.banco.historicoDias[dataStr];
-                houveRemocao = true;
-            }
-        });
-
-        return houveRemocao;
+    function fmtHoraSalvo(ts) {
+        try { return new Date(ts).toLocaleTimeString(idiomaAtual === 'es' ? 'es-ES' : 'pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+        catch (e) { return ''; }
     }
+
+    function persistirPendentes() {
+        try {
+            if (Object.keys(estado.falhas).length) localStorage.setItem(CHAVE_PENDENTES, JSON.stringify(estado.falhas));
+            else localStorage.removeItem(CHAVE_PENDENTES);
+        } catch (e) {}
+    }
+
+    function carregarPendentesLocais() {
+        try {
+            const raw = localStorage.getItem(CHAVE_PENDENTES); if (!raw) return;
+            const obj = JSON.parse(raw);
+            Object.keys(obj).forEach(d => {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(d) && obj[d] && typeof obj[d] === 'object') {
+                    estado.falhas[d] = obj[d]; estado.motivos[d] = i18n[idiomaAtual].errPendenteLocal;
+                }
+            });
+            if (Object.keys(estado.falhas).length) agendarRetry(2500);
+        } catch (e) {}
+    }
+
+    function agendarRetry(ms) {
+        clearTimeout(timerRetry);
+        if (!Object.keys(estado.falhas).length) return;
+        timerRetry = setTimeout(reenviarPendentes, ms || INTERVALO_RETRY_MS);
+    }
+
+    function motivoDoErro(e) {
+        const t = i18n[idiomaAtual];
+        const msg = String((e && (e.code || e.message)) || e || '');
+        if (/TIMEOUT|network|offline|unavailable|disconnected/i.test(msg)) return t.errTimeout;
+        if (/permission/i.test(msg)) return t.errPermissao;
+        return msg || t.errGenerico;
+    }
+
+    function renderBancoStatus() {
+        const el = document.getElementById('bancoStatusDia'); const inp = document.getElementById('filtroData');
+        if (!el || !inp || !inp.value) return;
+        const d = inp.value; const t = i18n[idiomaAtual]; const f = d.split('-').reverse().join('/');
+        const reg = ((estado.banco && estado.banco.historicoDias) || {})[d];
+        let cls = 'vazio'; let txt = ''; let retry = false;
+        if (estado.falhas[d]) { cls = 'erro'; retry = true; txt = t.bancoErro.replace('{data}', f).replace('{motivo}', estado.motivos[d] || t.errGenerico); }
+        else if (estado.fase[d] === 'salvando') { cls = 'salvando'; txt = t.bancoSalvando.replace('{data}', f); }
+        else if (estado.fase[d] === 'digitando') { cls = 'pendente'; txt = t.bancoPendente.replace('{data}', f); }
+        else if (reg && reg.salvoEm) { cls = 'ok'; txt = t.bancoSalvo.replace('{data}', f).replace('{hora}', fmtHoraSalvo(reg.salvoEm)); }
+        else if (reg && reg.textoPacientes) { cls = 'ok'; txt = t.bancoSalvoSemHora.replace('{data}', f); }
+        else { txt = t.bancoVazio.replace('{data}', f); }
+        const selo = document.getElementById('bancoSelo');
+        if (selo) {
+            let st;
+            if (cls === 'erro') st = t.seloErro.replace('{data}', f).replace('{motivo}', estado.motivos[d] || t.errGenerico);
+            else if (cls === 'salvando') st = t.seloSalvando.replace('{data}', f);
+            else if (cls === 'pendente') st = t.seloPendente.replace('{data}', f);
+            else if (reg && reg.salvoEm) st = t.seloOk.replace('{data}', f).replace('{hora}', fmtHoraSalvo(reg.salvoEm));
+            else if (cls === 'ok') st = t.seloSemHora.replace('{data}', f);
+            else st = t.seloVazio.replace('{data}', f);
+            if (window.fbConectado === false) st += t.seloOffline;
+            selo.className = 'banco-selo ' + cls;
+            selo.innerHTML = `<span>${st}</span>` + (retry ? `<button type="button" onclick="reenviarPendentes()">${t.btnRetry}</button>` : '');
+        }
+        el.className = 'banco-status ' + cls;
+        el.innerHTML = `<span>${txt}</span>` + (retry ? `<button type="button" onclick="reenviarPendentes()">${t.btnRetry}</button>` : '')
+            + (window.fbConectado === false ? `<div class="banco-offline">${t.bancoOffline}</div>` : '');
+    }
+
+    function registrarSucesso(data, registro, salvoEm) {
+        delete estado.falhas[data]; delete estado.motivos[data]; delete estado.fase[data];
+        persistirPendentes();
+        if (!estado.banco.historicoDias) estado.banco.historicoDias = {};
+        estado.banco.historicoDias[data] = { ...registro, salvoEm };
+        const sy = document.getElementById('syncStatus'); if (sy) sy.innerText = i18n[idiomaAtual].saved;
+        renderBancoStatus(); atualizarRelatorioConsolidado(); agendarRetry();
+    }
+
+    function registrarFalha(data, registro, erro) {
+        console.error('Erro ao salvar o dia ' + data + ':', erro);
+        estado.falhas[data] = registro; estado.motivos[data] = motivoDoErro(erro); delete estado.fase[data];
+        persistirPendentes();
+        const sy = document.getElementById('syncStatus'); if (sy) sy.innerText = i18n[idiomaAtual].errSave;
+        renderBancoStatus(); agendarRetry();
+    }
+
+    async function enviarDia(data, registro) {
+        const salvoEm = Date.now();
+        const payload = {};
+        payload[`historicoDias/${data}`] = { ...registro, salvoEm };
+        payload['idiomaGlobal'] = idiomaAtual; payload['temaEscuro'] = temaEscuro;
+        estado.fase[data] = 'salvando'; estado.salvando = true;
+        const sy = document.getElementById('syncStatus'); if (sy) sy.innerText = i18n[idiomaAtual].saving;
+        renderBancoStatus();
+        let envio = null;
+        try {
+            envio = window.fbUpdate(getBancoRef(), payload);
+            await Promise.race([envio, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), TIMEOUT_SALVAR_MS))]);
+            registrarSucesso(data, registro, salvoEm);
+            return true;
+        } catch (erro) {
+            registrarFalha(data, registro, erro);
+            // Se o banco confirmar mais tarde (conexão lenta), o dia volta a "salvo" sozinho.
+            if (envio && envio.then) envio.then(() => { if (estado.falhas[data] === registro) registrarSucesso(data, registro, salvoEm); }).catch(() => {});
+            return false;
+        } finally {
+            estado.salvando = Object.values(estado.fase).includes('salvando');
+        }
+    }
+
+    async function reenviarPendentes() {
+        if (reenviando) return;
+        reenviando = true; clearTimeout(timerRetry);
+        try { for (const d of Object.keys(estado.falhas)) { await enviarDia(d, estado.falhas[d]); } }
+        finally { reenviando = false; agendarRetry(); }
+    }
+
+    window.aoMudarConexao = function (conectado) {
+        renderBancoStatus();
+        if (conectado && Object.keys(estado.falhas).length) reenviarPendentes();
+    };
+
+    window.addEventListener('beforeunload', (e) => {
+        if (Object.keys(estado.falhas).length || temporizadorSalvamento || estado.salvando) { e.preventDefault(); e.returnValue = ''; }
+    });
 
     async function salvarDadosNuvem() {
-        if (!window.fbDb) return;
-        
-        const dataSelecionada = document.getElementById('filtroData').value;
-        if (!dataSelecionada) return; // Evita salvar em chave vazia
-
-        const textoPacientes = document.getElementById('listaPacientes').value;
-        const radiofarmaco = document.getElementById('radiofarmaco').value;
-        const razaoRotina = document.getElementById('razaoRotina').value;
-        const razaoRIA = document.getElementById('razaoRIA').value;
-        const fatorSubtle = document.getElementById('fatorSubtle').value;
-        const meiaVidaCustom = document.getElementById('meiaVidaCustom').value;
-        const dosePadraoLote = document.getElementById('dosePadraoLote').value;
-
-        if (!estado.banco.historicoDias) {
-            estado.banco.historicoDias = {};
-        }
-
-        const dadosParaAtualizar = {};
-        dadosParaAtualizar[`historicoDias/${dataSelecionada}`] = {
-            textoPacientes,
-            radiofarmaco,
-            razaoRotina,
-            razaoRIA,
-            fatorSubtle,
-            meiaVidaCustom,
-            dosePadraoLote,
-            reposicoesExtras: estado.cache.reposicoesExtras[dataSelecionada] || [],
-            overridesAuto: estado.cache.overridesAuto[dataSelecionada] || {}
+        const d = document.getElementById('filtroData').value; if (!d) return false;
+        if (temporizadorSalvamento) { clearTimeout(temporizadorSalvamento); temporizadorSalvamento = null; }
+        const registro = {
+            textoPacientes: document.getElementById('listaPacientes').value,
+            radiofarmaco: document.getElementById('radiofarmaco').value,
+            razaoRotina: document.getElementById('razaoRotina').value,
+            razaoRIA: document.getElementById('razaoRIA').value,
+            fatorSubtle: document.getElementById('fatorSubtle').value,
+            meiaVidaCustom: document.getElementById('meiaVidaCustom').value,
+            dosePadraoLote: document.getElementById('dosePadraoLote').value,
+            reposicoesExtras: [...(estado.cache.reposicoesExtras[d] || [])],
+            overridesAuto: { ...(estado.cache.overridesAuto[d] || {}) }
         };
-        dadosParaAtualizar['idiomaGlobal'] = idiomaAtual;
+        if (!window.fbDb) { registrarFalha(d, registro, new Error('offline')); return false; }
+        return await enviarDia(d, registro);
+    }
 
-        estado.salvando = true;
-        document.getElementById('syncStatus').innerText = "(Salvando...)";
-
-        try {
-            await window.fbUpdate(getBancoRef(), dadosParaAtualizar);
-            document.getElementById('syncStatus').innerText = "(Salvo na nuvem)";
-            atualizarRelatorioConsolidado();
-        } catch (error) {
-            console.error("Erro ao salvar no Firebase:", error);
-            document.getElementById('syncStatus').innerText = "(Erro ao salvar)";
-        } finally {
-            estado.salvando = false;
-        }
+    // Idioma e tema são preferências gerais: não mexem no registro do dia.
+    async function salvarPreferencias() {
+        if (!window.fbDb) return;
+        try { await window.fbUpdate(getBancoRef(), { idiomaGlobal: idiomaAtual, temaEscuro: temaEscuro }); }
+        catch (e) { console.error('Erro ao salvar preferências:', e); }
     }
 
     async function salvarConfiguracoesPadrao() {
-        const valDose = document.getElementById('dosePadraoLote').value;
-        const valRotina = document.getElementById('razaoRotina').value;
-        const valRIA = document.getElementById('razaoRIA').value;
-        const valRadio = document.getElementById('radiofarmaco').value;
-        const valMeiaCustom = document.getElementById('meiaVidaCustom').value;
-
-        if (!valDose || isNaN(valDose) || parseFloat(valDose) <= 0) {
-            alert("Insira um valor válido para a dose padrão.");
-            return;
-        }
-
-        if (!estado.banco.configuracoesGlobais) {
-            estado.banco.configuracoesGlobais = {};
-        }
-
-        estado.banco.configuracoesGlobais = {
-            dosePadraoLote: valDose,
-            razaoRotina: valRotina,
-            razaoRIA: valRIA,
-            radiofarmaco: valRadio,
-            meiaVidaCustom: valMeiaCustom
-        };
-
-        const dadosParaAtualizar = {
-            configuracoesGlobais: estado.banco.configuracoesGlobais
-        };
-
+        if (!window.fbDb) return;
+        const valDose = document.getElementById('dosePadraoLote').value; const valRotina = document.getElementById('razaoRotina').value; const valRIA = document.getElementById('razaoRIA').value; const valRadio = document.getElementById('radiofarmaco').value; const valMeiaCustom = document.getElementById('meiaVidaCustom').value;
+        if (!valDose || isNaN(valDose) || parseFloat(valDose) <= 0) { alert("Insira um valor válido."); return; }
+        if (!estado.banco.configuracoesGlobais) { estado.banco.configuracoesGlobais = {}; }
+        estado.banco.configuracoesGlobais = { dosePadraoLote: valDose, razaoRotina: valRotina, razaoRIA: valRIA, radiofarmaco: valRadio, meiaVidaCustom: valMeiaCustom };
         estado.salvando = true;
-        try {
-            await window.fbUpdate(getBancoRef(), dadosParaAtualizar);
-            alert("Configurações padrão salvas com sucesso no banco de dados!");
-            processarSimulacaoCompleta();
-        } catch (error) {
-            console.error("Erro ao salvar configurações:", error);
-            alert("Erro ao salvar configurações na nuvem.");
-        } finally {
-            estado.salvando = false;
-        }
-    }
-
-    async function zerarBancoNuvem() {
-        const res = await abrirDialogo({
-            titulo: 'Zerar Histórico',
-            mensagem: 'ATENÇÃO: Esta ação irá apagar todo o histórico do banco de dados.\nPara confirmar, digite a palavra abaixo:',
-            inputs: [{ placeholder: 'Digite ZERAR para confirmar' }]
-        });
-
-        if (!res.confirmado) return;
-
-        const textoDigitado = (res.valores[0] || '').trim().toUpperCase();
-        if (textoDigitado !== 'ZERAR') {
-            alert("A palavra de confirmação está incorreta. A operação foi cancelada.");
-            return;
-        }
-
-        let configGlobalTemp = estado.banco.configuracoesGlobais;
-        let idiomaGlobalTemp = estado.banco.idiomaGlobal;
-
-        estado.banco = { 
-            historicoDias: {}, 
-            idiomaGlobal: idiomaGlobalTemp || 'pt', 
-            configuracoesGlobais: configGlobalTemp || {} 
-        };
-        estado.cache.reposicoesExtras = {};
-        estado.cache.overridesAuto = {};
-
-        try {
-            await window.fbSet(getBancoRef(), estado.banco);
-            document.getElementById('listaPacientes').value = "";
-            processarSimulacaoCompleta();
-            atualizarRelatorioConsolidado();
-            alert("Histórico limpo com sucesso!");
-        } catch (error) {
-            console.error("Erro ao zerar banco:", error);
-            alert("Erro ao limpar dados no Firebase.");
-        }
+        try { await window.fbUpdate(getBancoRef(), { configuracoesGlobais: estado.banco.configuracoesGlobais }); alert("Configurações salvas!"); processarSimulacaoCompleta(); }
+        catch (error) { alert("Erro ao salvar configurações."); }
+        finally { estado.salvando = false; }
     }
 
     function atualizarRelatorioConsolidado() {
-        let totalPacientes = 0;
-        let totalEconomia = 0;
-        let listaDetalhesHTML = "";
-
+        let simulouTemporario = false; let somaPedidasDias = 0; let somaEconomiaDosesDias = 0;
+        let totalPacientes = 0; let totalEconomia = 0; let listaDetalhesHTML = ""; const diasHTML = []; let dataPrimeira = null; let dataUltima = null;
+        const dataConsulta = document.getElementById('filtroData').value;
+        const dataRef = dataConsulta ? new Date(dataConsulta + 'T00:00:00') : new Date(); dataRef.setHours(0, 0, 0, 0);
         if (estado.banco && estado.banco.historicoDias) {
-            const hoje = new Date();
-            
+            const datasValidas = [];
             Object.keys(estado.banco.historicoDias).forEach(dataStr => {
-                const dataReg = new Date(dataStr + 'T00:00:00');
-                const diffTime = hoje - dataReg;
-                const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-                if (diffDays >= 0 && diffDays <= DIAS_HISTORICO) {
-                    let dia = estado.banco.historicoDias[dataStr];
-                    if (dia && dia.textoPacientes) {
-                        let linhas = dia.textoPacientes.split(/(?=\s\d{1,2}:\d{2})|\n/).map(l => l.trim()).filter(l => l !== '');
-                        let qtdDia = linhas.length;
-                        totalPacientes += qtdDia;
-                        
-                        let fator = parseFloat(dia.fatorSubtle) || 0.667;
-                        let dosePadraoDia = parseFloat(dia.dosePadraoLote) || 10;
-                        let economiaDia = qtdDia * (dosePadraoDia * (1 - fator)); 
-                        totalEconomia += Math.max(0, economiaDia);
-
-                        let pacientesDetalheHtml = "";
-                        linhas.forEach(l => {
-                            let parsed = parseLinhaPaciente(l);
-                            if (parsed) {
-                                let txtExame = parsed.exame ? ` - <b>Exame:</b> ${parsed.exame}` : '';
-                                pacientesDetalheHtml += `<div style="font-size: 12px; margin-left: 15px; color: #334155;">• ${parsed.horaStr} - Peso: ${parsed.peso} kg${txtExame}</div>`;
-                            }
-                        });
-
-                        listaDetalhesHTML += `<div style="margin-bottom: 8px;">• <b>${dataStr}</b> (${qtdDia} ${i18n[idiomaAtual].patientsAttended}):<br>${pacientesDetalheHtml}</div>`;
+                const dataReg = new Date(dataStr + 'T00:00:00'); dataReg.setHours(0, 0, 0, 0);
+                const diffDays = (dataRef - dataReg) / (1000 * 60 * 60 * 24);
+                if (diffDays >= 0 && diffDays < DIAS_HISTORICO) { datasValidas.push(dataStr); }
+            });
+            datasValidas.sort((a, b) => a.localeCompare(b)); 
+            datasValidas.forEach(dataStr => {
+                let dia = estado.banco.historicoDias[dataStr];
+                if (dia && dia.textoPacientes) {
+                    if (!dataPrimeira) dataPrimeira = dataStr; dataUltima = dataStr;
+                    let linhas = dia.textoPacientes.split(/(?=\s\d{1,2}:\d{2})|\n/).map(l => l.trim()).filter(l => l !== '');
+                    let qtdDia = linhas.length; totalPacientes += qtdDia;
+                    let fator = parseFloat(dia.fatorSubtle) || 0.667; let dosePadraoDia = parseFloat(dia.dosePadraoLote) || 10;
+                    totalEconomia += Math.max(0, qtdDia * (dosePadraoDia * (1 - fator)));
+                    let pedidosDiaExato = 0; let economiaDiaExato = 0;
+                    if (typeof processarSimulacaoCompleta === 'function') {
+                        const backupPacientes = document.getElementById('listaPacientes').value; const backupRepo = document.getElementById('listaPedido').value;
+                        document.getElementById('listaPacientes').value = dia.textoPacientes || '';
+                        const backupData = document.getElementById('filtroData').value; document.getElementById('filtroData').value = dataStr;
+                        estado.carregandoRemoto = true; simulouTemporario = true; processarSimulacaoCompleta();
+                        const textoSimul = document.getElementById('textoResultadoSimulacao').innerHTML;
+                        const matchPedidos = textoSimul.match(/Pedidos:<\/strong>\s*(\d+)/); const matchEconomia = textoSimul.match(/Economia do dia:<\/strong>\s*(\d+)/);
+                        if (matchPedidos) pedidosDiaExato = parseInt(matchPedidos[1], 10); if (matchEconomia) economiaDiaExato = parseInt(matchEconomia[1], 10);
+                        document.getElementById('listaPacientes').value = backupPacientes; document.getElementById('filtroData').value = backupData; document.getElementById('listaPedido').value = backupRepo;
+                        estado.carregandoRemoto = false;
                     }
+                    somaPedidasDias += pedidosDiaExato; somaEconomiaDosesDias += economiaDiaExato;
+                    let pacientesDetalheHtml = "";
+                    linhas.forEach(l => { let parsed = parseLinhaPaciente(l); if (parsed) { let txtExame = parsed.exame ? ` - <b>Exame:</b> ${parsed.exame}` : ''; let txtAlt = parsed.altura ? ` - <b>Altura:</b> ${fmtAltura(parsed.altura)} m` : ''; let txtRia = parsed.riaCustom ? ` - <b>RIA:</b> ${parsed.riaCustom}` : ''; pacientesDetalheHtml += `<div style="font-size: 12px; margin-left: 15px; color: var(--text-color);">• ${parsed.horaStr} - Peso: ${parsed.peso} kg${txtAlt}${txtExame}${txtRia}</div>`; } });
+                    let destaque = (dataStr === dataConsulta) ? ' style="background:#dcfce7; padding:6px; border-radius:4px; color:#065f46;"' : '';
+                    let seloSalvo = (dia.salvoEm && !estado.falhas[dataStr]) ? ` <span style="font-weight: normal; font-size: 11px; color: #059669;">✔ ${idiomaAtual === 'es' ? 'guardado' : 'salvo'} ${fmtHoraSalvo(dia.salvoEm)}</span>` : (estado.falhas[dataStr] ? ` <span style="font-weight: 700; font-size: 11px; color: #dc2626;">✖ ${idiomaAtual === 'es' ? 'NO guardado' : 'NÃO salvo'}</span>` : '');
+                    let infoDia = `<span style="font-weight: normal; font-size: 13px; color: #475569; margin-left: 8px;">(${pedidosDiaExato} doses pedidas | Economia: ${economiaDiaExato} doses)</span>${seloSalvo}`;
+                    const blocoDia = `<div${destaque} style="margin-bottom: 12px;">• <b>${dataStr}</b> - ${qtdDia} ${i18n[idiomaAtual].patientsAttended} ${infoDia}:<br>${pacientesDetalheHtml}</div>`;
+                    diasHTML.push(blocoDia); listaDetalhesHTML += blocoDia;
                 }
             });
         }
-
+        if (simulouTemporario) { processarSimulacaoCompleta(); }
         document.getElementById('stat-total').innerText = totalPacientes;
         document.getElementById('stat-economia').innerText = totalEconomia.toFixed(1) + " mCi";
+        const elPedEcon = document.getElementById('stat-pedidas-econ'); if (elPedEcon) { elPedEcon.innerText = `${somaPedidasDias} ${idiomaAtual === 'es' ? 'pedidas' : 'pedidas'} - ${somaEconomiaDosesDias} ${idiomaAtual === 'es' ? 'ahorradas' : 'economizadas'}`; }
         document.getElementById('lista-detalhes-print').innerHTML = listaDetalhesHTML || i18n[idiomaAtual].noRecords;
+        const fmtBR = d => d.split('-').reverse().join('/');
+        const periodoTxt = dataPrimeira ? `(${fmtBR(dataPrimeira)} ${idiomaAtual === 'es' ? 'al' : 'a'} ${fmtBR(dataUltima)})` : '';
+        document.querySelectorAll('.periodo-rel').forEach(el => { el.innerText = periodoTxt; });
+        montarRelatorioImpressao(diasHTML, periodoTxt, totalPacientes, totalEconomia, somaPedidasDias, somaEconomiaDosesDias, dataConsulta);
+        const dataConsultaPrint = document.getElementById('dataConsultaPrint');
+        if (dataConsultaPrint) { if (dataConsulta) { dataConsultaPrint.innerText = `Data consultada: ${dataConsulta.split('-').reverse().join('/')}`; dataConsultaPrint.style.display = 'block'; } else { dataConsultaPrint.style.display = 'none'; } }
     }
 
+    // Monta a versao de impressao: cabecalho (logo + titulo) em <thead>, repetido em toda pagina,
+    // e cada data em uma linha propria que nunca e dividida entre duas paginas.
+    function montarRelatorioImpressao(diasHTML, periodoTxt, totalPacientes, totalEconomia, pedidas, economizadas, dataConsulta) {
+        const tb = document.getElementById('print-report'); if (!tb) return;
+        const t = i18n[idiomaAtual]; const es = idiomaAtual === 'es';
+        const per = periodoTxt ? ` <span style="font-size:11px; color:#475569;">${periodoTxt}</span>` : '';
+        const consulta = dataConsulta ? `<p style="font-weight:600; color:#065f46;">${es ? 'Fecha consultada' : 'Data consultada'}: ${dataConsulta.split('-').reverse().join('/')}</p>` : '';
+        const nome = (document.getElementById('nomeClinicaRelatorio') || {}).innerText || '';
+        let h = `<thead><tr><th><img src="logo.png" alt="Logo Hospiline"><h2>${t.printTitle}</h2></th></tr></thead><tbody>`;
+        h += `<tr><td class="pr-resumo"><div id="nomeClinicaPrint" style="font-size:18px; font-weight:700;">${nome}</div>`
+           + `<h3>${t.titleConsolidated}</h3>`
+           + `<p style="font-size:11px; color:#475569;">${t.msgRetention}</p>`
+           + `<p><strong>${t.lblTotalPatients}</strong> ${totalPacientes}${per}</p>`
+           + `<p><strong>${t.lblSavedDoses}</strong> ${totalEconomia.toFixed(1)} mCi</p>`
+           + `<p><strong>${t.lblOrderedSaved}</strong> ${pedidas} ${es ? 'pedidas' : 'pedidas'} - ${economizadas} ${es ? 'ahorradas' : 'economizadas'}${per}</p>`
+           + `${consulta}</td></tr>`;
+        h += `<tr><td class="pr-titulo">${t.titleDailyDetails}</td></tr>`;
+        h += diasHTML.length ? diasHTML.map(d => `<tr class="pr-dia"><td>${d}</td></tr>`).join('') : `<tr><td>${t.noRecords}</td></tr>`;
+        h += '</tbody>';
+        tb.innerHTML = h;
+    }
+    window.addEventListener('beforeprint', () => {
+        const orig = document.getElementById('nomeClinicaRelatorio'); const dest = document.getElementById('nomeClinicaPrint');
+        if (orig && dest) dest.innerText = orig.innerText;
+    });
+
     window.onload = function() {
-        const hojeStr = obterDataAtualStr();
-        document.getElementById('dataInsercao').value = hojeStr;
-        document.getElementById('filtroData').value = hojeStr;
-
+        const hojeStr = obterDataAtualStr(); document.getElementById('dataInsercao').value = hojeStr; document.getElementById('filtroData').value = hojeStr;
+        const dMin = new Date(); dMin.setDate(dMin.getDate() - (DIAS_HISTORICO - 1)); const minStr = dataLocalStr(dMin); document.getElementById('dataInsercao').min = minStr; document.getElementById('filtroData').min = minStr;
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { if (estado.banco.temaEscuro === undefined) { temaEscuro = true; aplicarTema(true); } }
         const inputHora = document.getElementById('inputHoraRapida');
-        inputHora.addEventListener('input', function(e) {
-            let v = e.target.value.replace(/\D/g, '');
-            if (v.length >= 3) {
-                v = v.substring(0, 2) + ':' + v.substring(2, 4);
-            }
-            e.target.value = v;
-        });
-
-        document.getElementById('inputPesoRapido').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') { adicionarPacienteRapido(); }
-        });
-        document.getElementById('inputExameRapido').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') { adicionarPacienteRapido(); }
-        });
-        document.getElementById('inputRiaRapida').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') { adicionarPacienteRapido(); }
-        });
-        
-        recalcularFatorAutomatico();
-        carregarDadosPorData();
+        inputHora.addEventListener('input', function(e) { let v = e.target.value.replace(/\D/g, ''); if (v.length >= 3) { v = v.substring(0, 2) + ':' + v.substring(2, 4); } e.target.value = v; });
+        document.getElementById('inputAlturaRapida').addEventListener('input', function(e) { let v = e.target.value.replace(/\D/g, '').substring(0, 3); if (v.length >= 2) { v = v.substring(0, 1) + ',' + v.substring(1); } e.target.value = v; });
+        ['inputPesoRapido', 'inputAlturaRapida', 'inputExameRapido', 'inputRiaRapida'].forEach(id => { document.getElementById(id).addEventListener('keypress', function(e) { if (e.key === 'Enter') { adicionarPacienteRapido(); } }); });
+        carregarPendentesLocais();
+        recalcularFatorAutomatico(); carregarDadosPorData();
     };
 
     function adicionarPacienteRapido() {
-        let hora = document.getElementById('inputHoraRapida').value.trim();
-        let peso = document.getElementById('inputPesoRapido').value.trim();
-        let exame = document.getElementById('inputExameRapido').value.trim();
-        let chkRia = document.getElementById('chkRiaCustom').checked;
-        let riaCustom = document.getElementById('inputRiaRapida').value.trim();
-
-        if (!hora || !peso || isNaN(peso)) {
-            alert("Informe um horário válido e o peso do paciente.");
-            return;
-        }
-
-        if (hora.length === 4 && !hora.includes(':')) {
-            hora = hora.substring(0, 2) + ':' + hora.substring(2, 4);
-        }
-
-        let linhaNueva = `${hora} = ${peso}`;
-        if (exame) {
-            linhaNueva += ` | Exame: ${exame}`;
-        }
-        if (chkRia && riaCustom && !isNaN(riaCustom) && parseFloat(riaCustom) > 0) {
-            linhaNueva += ` @ ${riaCustom}`;
-        }
-
+        let hora = document.getElementById('inputHoraRapida').value.trim(); let peso = document.getElementById('inputPesoRapido').value.trim(); let exame = document.getElementById('inputExameRapido').value.trim(); let altura = document.getElementById('inputAlturaRapida').value.trim();
+        let chkRia = document.getElementById('chkRiaCustom').checked; let riaCustom = document.getElementById('inputRiaRapida').value.trim();
+        if (hora.length === 4 && !hora.includes(':')) { hora = hora.substring(0, 2) + ':' + hora.substring(2, 4); }
+        const regexHora = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/; if (!regexHora.test(hora)) { alert("Horário inválido!"); return; }
+        const pesoNum = parseFloat(peso); if (isNaN(pesoNum) || pesoNum < 1 || pesoNum > 300) { alert("Peso inválido!"); return; }
+        if (altura !== '') { const altNum = parseFloat(altura.replace(',', '.')); if (!/^\d,\d{2}$/.test(altura) || isNaN(altNum) || altNum < 0.3 || altNum > 2.5) { alert("Altura inválida! Digite os números da altura em metros (ex: 175 para 1,75 m)."); return; } }
+        if (chkRia && riaCustom) { const riaNum = parseFloat(riaCustom); if (isNaN(riaNum) || riaNum < 0.001 || riaNum > 1.0) { alert("RIA inválida!"); return; } }
+        let linhaNueva = `${hora} = ${peso}`; if (altura !== '') { linhaNueva += ` | Altura: ${altura} m`; } if (exame) { linhaNueva += ` | Exame: ${exame}`; } if (chkRia && riaCustom) { linhaNueva += ` @ ${riaCustom}`; }
         let textarea = document.getElementById('listaPacientes');
-        
-        if (textarea.value.trim() === "") {
-            textarea.value = linhaNueva;
-        } else {
-            textarea.value = textarea.value.trim() + '\n' + linhaNueva;
-        }
-
-        document.getElementById('inputHoraRapida').value = "";
-        document.getElementById('inputPesoRapido').value = "";
-        document.getElementById('inputExameRapido').value = "";
-        document.getElementById('inputRiaRapida').value = "";
-        document.getElementById('chkRiaCustom').checked = false;
-        document.getElementById('inputRiaRapida').style.display = 'none';
-        document.getElementById('inputHoraRapida').focus();
-
+        textarea.value = textarea.value.trim() === "" ? linhaNueva : textarea.value.trim() + '\n' + linhaNueva;
+        ['inputHoraRapida', 'inputPesoRapido', 'inputAlturaRapida', 'inputExameRapido', 'inputRiaRapida'].forEach(id => document.getElementById(id).value = "");
+        document.getElementById('chkRiaCustom').checked = false; document.getElementById('inputRiaRapida').style.display = 'none'; document.getElementById('inputHoraRapida').focus();
         aoDigitarPacientes();
     }
 
-    function aoMudarRadiofarmaco() {
-        const sel = document.getElementById('radiofarmaco').value;
-        const boxCustom = document.getElementById('boxMeiaVidaCustom');
-        boxCustom.style.display = (sel === 'custom') ? 'block' : 'none';
-        processarSimulacaoCompleta();
-    }
+    function aoMudarRadiofarmaco() { document.getElementById('boxMeiaVidaCustom').style.display = (document.getElementById('radiofarmaco').value === 'custom') ? 'block' : 'none'; processarSimulacaoCompleta(); }
 
     function recalcularFatorAutomatico() {
-        const rotina = parseFloat(document.getElementById('razaoRotina').value);
-        const ria = parseFloat(document.getElementById('razaoRIA').value);
-        const divInfo = document.getElementById('infoFatorTexto');
-        const inputFatorOculto = document.getElementById('fatorSubtle');
-
-        if (!rotina || rotina <= 0 || !ria || ria <= 0 || isNaN(rotina) || isNaN(ria)) {
-            divInfo.innerText = "Informe valores válidos para cálculo.";
-            return;
-        }
-
-        let fatorCalculado = ria / rotina;
-        inputFatorOculto.value = fatorCalculado;
-
-        let percentualExato = ((1 - fatorCalculado) * 100).toFixed(1);
-        let fatorStr = fatorCalculado.toFixed(3);
-
-        if (parseFloat(percentualExato) > 0) {
-            divInfo.style.color = "#059669";
-            divInfo.innerText = i18n[idiomaAtual].savingsText.replace('{fator}', fatorStr).replace('{val}', percentualExato.replace('.', ','));
-        } else if (parseFloat(percentualExato) < 0) {
-            let aumento = Math.abs(parseFloat(percentualExato)).toFixed(1);
-            divInfo.style.color = "#d97706";
-            divInfo.innerText = i18n[idiomaAtual].increaseText.replace('{fator}', fatorStr).replace('{val}', aumento.replace('.', ','));
-        } else {
-            divInfo.style.color = "#64748b";
-            divInfo.innerText = i18n[idiomaAtual].standardDoseText;
-        }
+        const rotina = parseFloat(document.getElementById('razaoRotina').value); const ria = parseFloat(document.getElementById('razaoRIA').value);
+        const divInfo = document.getElementById('infoFatorTexto'); const inputFatorOculto = document.getElementById('fatorSubtle');
+        if (!rotina || rotina <= 0 || !ria || ria <= 0 || isNaN(rotina) || isNaN(ria)) { divInfo.innerText = "Informe valores válidos."; return; }
+        let fatorCalculado = ria / rotina; inputFatorOculto.value = fatorCalculado;
+        let percentualExato = ((1 - fatorCalculado) * 100).toFixed(1); let fatorStr = fatorCalculado.toFixed(3);
+        if (parseFloat(percentualExato) > 0) { divInfo.style.color = temaEscuro ? "#34d399" : "#059669"; divInfo.innerText = i18n[idiomaAtual].savingsText.replace('{fator}', fatorStr).replace('{val}', percentualExato.replace('.', ',')); }
+        else if (parseFloat(percentualExato) < 0) { divInfo.style.color = "#d97706"; divInfo.innerText = i18n[idiomaAtual].increaseText.replace('{fator}', fatorStr).replace('{val}', Math.abs(percentualExato).toFixed(1).replace('.', ',')); }
+        else { divInfo.style.color = "var(--secondary-color)"; divInfo.innerText = i18n[idiomaAtual].standardDoseText; }
     }
 
-    function obterDataAtualStr() {
-        const d = new Date();
-        return d.toISOString().split('T')[0];
-    }
+    function obterDataAtualStr() { return dataLocalStr(new Date()); }
+    function obterMeiaVidaMinutos() { const sel = document.getElementById('radiofarmaco').value; if (sel === 'custom') { const v = parseFloat(document.getElementById('meiaVidaCustom').value); return (!v || v <= 0 || isNaN(v)) ? 109.8 : v; } return parseFloat(sel); }
+    function converterHoraParaMinutos(strHora) { if (typeof strHora !== 'string') return null; const limpo = strHora.trim(); if (!/^\d{1,2}:\d{2}$/.test(limpo)) return null; const partes = limpo.split(':'); const h = parseInt(partes[0], 10); const m = parseInt(partes[1], 10); if (isNaN(h) || isNaN(m) || m < 0 || m > 59 || h < 0 || h > 47) return null; return h * 60 + m; }
+    function minutosParaHoraStr(minutosTotais) { let h = Math.floor(minutosTotais / 60); let m = minutosTotais % 60; if (h >= 24) return `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')} (+1d)`; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 
-    function obterMeiaVidaMinutos() {
-        const sel = document.getElementById('radiofarmaco').value;
-        if (sel === 'custom') {
-            const v = parseFloat(document.getElementById('meiaVidaCustom').value);
-            if (!v || v <= 0 || isNaN(v)) return 109.8;
-            return v;
-        }
-        return parseFloat(sel);
-    }
-
-    function converterHoraParaMinutos(strHora) {
-        if (typeof strHora !== 'string') return null;
-        const limpo = strHora.trim();
-        if (!/^\d{1,2}:\d{2}$/.test(limpo)) return null;
-        const partes = limpo.split(':');
-        const h = parseInt(partes[0], 10);
-        const m = parseInt(partes[1], 10);
-        if (isNaN(h) || isNaN(m) || m < 0 || m > 59 || h < 0 || h > 47) return null;
-        return h * 60 + m;
-    }
-
-    function minutosParaHoraStr(minutosTotais) {
-        let h = Math.floor(minutosTotais / 60);
-        let m = minutosTotais % 60;
-        if (h >= 24) {
-            return `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')} (+1d)`;
-        }
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    }
+    function fmtAltura(a) { return Number(a).toFixed(2).replace('.', ','); }
 
     function parseLinhaPaciente(linha) {
-        const linhaLimpa = linha.trim();
-        if (!linhaLimpa) return null;
-
-        let riaEspecifica = null;
-        let exameEspecifico = null;
-        let partePac = linhaLimpa;
-
-        if (partePac.includes('@')) {
-            const partesRia = partePac.split('@');
-            partePac = partesRia[0].trim();
-            riaEspecifica = parseFloat(partesRia[1].trim());
-        }
-
+        const linhaLimpa = linha.trim(); if (!linhaLimpa) return null;
+        let riaEspecifica = null; let exameEspecifico = null; let alturaEspecifica = null; let partePac = linhaLimpa;
+        if (partePac.includes('@')) { const partesRia = partePac.split('@'); partePac = partesRia[0].trim(); riaEspecifica = parseFloat(partesRia[1].trim()); }
         if (partePac.includes('|')) {
-            const partesExame = partePac.split('|');
-            partePac = partesExame[0].trim();
-            let textoExameExtra = partesExame[1].trim();
-            if (textoExameExtra.toLowerCase().startsWith('exame:')) {
-                exameEspecifico = textoExameExtra.substring(6).trim();
-            } else {
-                exameEspecifico = textoExameExtra;
-            }
+            const segs = partePac.split('|'); partePac = segs[0].trim();
+            segs.slice(1).forEach(sg => {
+                const s = sg.trim(); const sl = s.toLowerCase();
+                if (sl.startsWith('altura:')) { let a = parseFloat(s.substring(7).trim().replace(',', '.')); if (!isNaN(a)) { if (a >= 30) a = a / 100; if (a >= 0.3 && a <= 2.5) alturaEspecifica = Math.round(a * 100) / 100; } }
+                else if (sl.startsWith('exame:')) { if (!exameEspecifico) exameEspecifico = s.substring(6).trim(); }
+                else if (s && !exameEspecifico) { exameEspecifico = s; }
+            });
         }
-
-        const partes = partePac.includes('=') ? partePac.split('=') : partePac.split(' ');
-        if (partes.length < 2) return null;
-
-        const horaBruta = partes[0].trim();
-        const minutos = converterHoraParaMinutos(horaBruta);
-        if (minutos === null) return null;
-
-        const pesoVal = parseFloat(partes[1].trim());
-        if (isNaN(pesoVal) || pesoVal <= 0) return null;
-
-        return { 
-            minutos, 
-            horaStr: minutosParaHoraStr(minutos), 
-            peso: pesoVal, 
-            exame: exameEspecifico,
-            riaCustom: (!isNaN(riaEspecifica) && riaEspecifica > 0) ? riaEspecifica : null 
-        };
+        const partes = partePac.includes('=') ? partePac.split('=') : partePac.split(' '); if (partes.length < 2) return null;
+        const horaBruta = partes[0].trim(); if (!/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(horaBruta)) return null;
+        const minutos = converterHoraParaMinutos(horaBruta); if (minutos === null) return null;
+        const pesoVal = parseFloat(partes[1].trim()); if (isNaN(pesoVal) || pesoVal < 1 || pesoVal > 300) return null;
+        let riaFinal = (!isNaN(riaEspecifica) && riaEspecifica >= 0.001 && riaEspecifica <= 1.0) ? riaEspecifica : null;
+        return { minutos, horaStr: minutosParaHoraStr(minutos), peso: pesoVal, altura: alturaEspecifica, exame: exameEspecifico, riaCustom: riaFinal };
     }
 
-    function formatarPacientesParaTextarea(arrPacientes) {
-        return arrPacientes.map(p => {
-            let str = `${p.horaStr} = ${p.peso}`;
-            if (p.exame) { str += ` | Exame: ${p.exame}`; }
-            if (p.riaCustom) { str += ` @ ${p.riaCustom}`; }
-            return str;
-        }).join('\n');
-    }
+    function formatarPacientesParaTextarea(arrPacientes) { return arrPacientes.map(p => { let str = `${p.horaStr} = ${p.peso}`; if (p.altura) str += ` | Altura: ${fmtAltura(p.altura)} m`; if (p.exame) str += ` | Exame: ${p.exame}`; if (p.riaCustom) str += ` @ ${p.riaCustom}`; return str; }).join('\n'); }
 
     async function aoMudarDataInsercao() {
-        if (temporizadorSalvamento) {
-            clearTimeout(temporizadorSalvamento);
-            temporizadorSalvamento = null;
-            await salvarDadosNuvem();
-        }
-        // Garante que a visualização acompanha a data de atendimento inserida
-        document.getElementById('filtroData').value = document.getElementById('dataInsercao').value;
-        carregarDadosPorData();
+        if (temporizadorSalvamento) { clearTimeout(temporizadorSalvamento); temporizadorSalvamento = null; await salvarDadosNuvem(); }
+        document.getElementById('filtroData').value = document.getElementById('dataInsercao').value; carregarDadosPorData();
     }
 
     function aoDigitarPacientes() {
@@ -1161,25 +824,32 @@
         processarSimulacaoCompleta();
         clearTimeout(temporizadorSalvamento);
         document.getElementById('syncStatus').innerText = "(Digitando...)";
-        temporizadorSalvamento = setTimeout(() => {
-            salvarDadosNuvem();
-        }, 800);
+        const dDig = document.getElementById('filtroData').value; if (dDig) { estado.fase[dDig] = 'digitando'; renderBancoStatus(); }
+        temporizadorSalvamento = setTimeout(() => { temporizadorSalvamento = null; salvarDadosNuvem(); }, 800);
+    }
+
+    // Troca de dia na consulta: grava antes o que ainda estava pendente, para não perder a digitação.
+    async function aoMudarFiltroData() {
+        if (temporizadorSalvamento) { clearTimeout(temporizadorSalvamento); temporizadorSalvamento = null; await salvarDadosNuvem(); }
+        carregarDadosPorData();
     }
 
     function carregarDadosPorData() {
+        if (meuGrafico) { meuGrafico.destroy(); meuGrafico = null; }
+        const canvas = document.getElementById('graficoDecaimento');
+        if (canvas) { const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+        
         estado.carregandoRemoto = true;
         const dataSelecionada = document.getElementById('filtroData').value;
+        if ((!estado.banco || !estado.banco.historicoDias) && !estado.falhas[dataSelecionada]) { document.getElementById('listaPacientes').value = ""; processarSimulacaoCompleta(); estado.carregandoRemoto = false; renderBancoStatus(); return; }
         
-        if (estado.banco.historicoDias && estado.banco.historicoDias[dataSelecionada]) {
-            let dadosDia = estado.banco.historicoDias[dataSelecionada];
+        const dadosDiaSalvo = estado.falhas[dataSelecionada] || ((estado.banco && estado.banco.historicoDias) || {})[dataSelecionada];
+        if (dadosDiaSalvo) {
+            let dadosDia = dadosDiaSalvo;
             document.getElementById('listaPacientes').value = dadosDia.textoPacientes || "";
             estado.cache.reposicoesExtras[dataSelecionada] = dadosDia.reposicoesExtras || [];
             estado.cache.overridesAuto[dataSelecionada] = dadosDia.overridesAuto || {};
-            
-            if (dadosDia.radiofarmaco) {
-                document.getElementById('radiofarmaco').value = dadosDia.radiofarmaco;
-                aoMudarRadiofarmaco();
-            }
+            if (dadosDia.radiofarmaco) { document.getElementById('radiofarmaco').value = dadosDia.radiofarmaco; aoMudarRadiofarmaco(); }
             if (dadosDia.razaoRotina) { document.getElementById('razaoRotina').value = dadosDia.razaoRotina; }
             if (dadosDia.razaoRIA) { document.getElementById('razaoRIA').value = dadosDia.razaoRIA; }
             if (dadosDia.fatorSubtle) { document.getElementById('fatorSubtle').value = dadosDia.fatorSubtle; }
@@ -1187,546 +857,254 @@
             if (dadosDia.dosePadraoLote) { document.getElementById('dosePadraoLote').value = dadosDia.dosePadraoLote; }
         } else {
             document.getElementById('listaPacientes').value = "";
-            estado.cache.reposicoesExtras[dataSelecionada] = [];
-            estado.cache.overridesAuto[dataSelecionada] = {};
+            estado.cache.reposicoesExtras[dataSelecionada] = []; estado.cache.overridesAuto[dataSelecionada] = {};
         }
-        recalcularFatorAutomatico();
-        processarSimulacaoCompleta();
-        estado.carregandoRemoto = false;
+        recalcularFatorAutomatico(); 
+        processarSimulacaoCompleta(); 
+        atualizarRelatorioConsolidado();
+        renderBancoStatus();
+        setTimeout(() => { estado.carregandoRemoto = false; }, 50);
     }
 
     function processarSimulacaoCompleta() {
+        const textoPac = document.getElementById('listaPacientes').value.trim();
+        const canvasGrafico = document.getElementById('graficoDecaimento');
+
+        if (!textoPac) {
+            if (meuGrafico) { meuGrafico.destroy(); meuGrafico = null; }
+            if (canvasGrafico) {
+                canvasGrafico.classList.add('grafico-oculto');
+                const ctx = canvasGrafico.getContext('2d');
+                if (ctx) ctx.clearRect(0, 0, canvasGrafico.width, canvasGrafico.height);
+            }
+            document.getElementById('textoResultadoSimulacao').innerHTML = i18n[idiomaAtual].msgWaitingData;
+            document.getElementById('listaPedido').value = "";
+            return;
+        }
+
+        if (canvasGrafico) {
+            canvasGrafico.classList.remove('grafico-oculto');
+        }
+
         try {
             const textoPacientes = document.getElementById('listaPacientes').value.trim();
             const dataAtual = document.getElementById('filtroData').value;
             let reposicoesManuaisArr = estado.cache.reposicoesExtras[dataAtual] || [];
             let overridesAuto = estado.cache.overridesAuto[dataAtual] || {};
-
             const a0Inicial = parseFloat(document.getElementById('dosePadraoLote').value) || 10;
             const tetoMaximo = a0Inicial * 2.5;
             document.getElementById('tituloGraficoTeto').innerText = `${i18n[idiomaAtual].titleChart} (Lote Padrão: ${a0Inicial} mCi)`;
-
-            if (!textoPacientes) {
-                document.getElementById('textoResultadoSimulacao').innerHTML = i18n[idiomaAtual].msgWaitingData;
-                document.getElementById('listaPedido').value = "";
-                if (meuGrafico) meuGrafico.destroy();
-                return;
-            }
-
+            
             const razaoRotinaVal = parseFloat(document.getElementById('razaoRotina').value) || 0.12;
             const razaoRIAVal = parseFloat(document.getElementById('razaoRIA').value) || 0.08;
-            
-            const fatorSubtleCalculado = razaoRIAVal / razaoRotinaVal;
-            document.getElementById('fatorSubtle').value = fatorSubtleCalculado;
-
-            const meiaVidaMin = obterMeiaVidaMinutos();
-            const lambda = 0.693 / meiaVidaMin;
-            let pacientes = [];
-            
-            const linhasProcessadas = textoPacientes
-                .split(/(?=\s\d{1,2}:\d{2})|\n/)
-                .map(l => l.trim())
-                .filter(l => l !== '');
-
+            const fatorSubtleCalculado = razaoRIAVal / razaoRotinaVal; document.getElementById('fatorSubtle').value = fatorSubtleCalculado;
+            const meiaVidaMin = obterMeiaVidaMinutos(); const lambda = 0.693 / meiaVidaMin; let pacientes = [];
+            const linhasProcessadas = textoPacientes.split(/(?=\s\d{1,2}:\d{2})|\n/).map(l => l.trim()).filter(l => l !== '');
             linhasProcessadas.forEach(linha => {
                 const p = parseLinhaPaciente(linha);
                 if (p) {
-                    let riaUtilizada = p.riaCustom ? p.riaCustom : razaoRIAVal;
-                    let fatorPaciente = riaUtilizada / razaoRotinaVal;
-                    
-                    pacientes.push({
-                        ...p,
-                        doseNecessaria: p.peso * razaoRotinaVal * fatorPaciente
-                    });
+                    let riaUtilizada = p.riaCustom ? p.riaCustom : razaoRIAVal; let fatorPaciente = riaUtilizada / razaoRotinaVal;
+                    pacientes.push({ ...p, doseNecessaria: p.peso * razaoRotinaVal * fatorPaciente });
                 }
             });
 
-            if (pacientes.length === 0) return;
-            pacientes.sort((a, b) => a.minutos - b.minutos);
-            estado.pacientes = pacientes;
+            // Abre a caixa de Alterar/Remover para um paciente (reaproveitada pela bola
+            // vermelha do gráfico e pelo clique na Lista Completa). Alterar horário ou
+            // peso aqui recalcula o mCi automaticamente, pois aoDigitarPacientes() reprocessa tudo.
+            async function abrirEdicaoRemocaoPaciente(pacEncontrado) {
+                const res = await abrirDialogo({ titulo: `Paciente às ${pacEncontrado.horaStr}`, mensagem: '1 - Alterar Dados (Horário, Peso, Altura, Exame, RIA)\n2 - Remover Paciente', inputs: [{ value: '1', placeholder: '1 ou 2' }] });
+                if (res.confirmado) {
+                    if (res.valores[0] === '1') {
+                        const riaPadraoAtual = document.getElementById('razaoRIA').value || '0.08';
+                        const resEdit = await abrirDialogo({ titulo: 'Editar Paciente', mensagem: `Informe as novas informações (Deixe RIA em branco para usar o padrão atual: ${riaPadraoAtual}):`, inputs: [{ label: 'Horário (HH:MM)', value: pacEncontrado.horaStr }, { label: 'Peso (kg)', value: pacEncontrado.peso, type: 'number' }, { label: 'Altura em m (opcional, ex: 1,75)', value: pacEncontrado.altura ? fmtAltura(pacEncontrado.altura) : '', type: 'text' }, { label: 'Exame (opcional)', value: pacEncontrado.exame || '' }, { label: `RIA Customizada (opcional - padrão: ${riaPadraoAtual})`, value: pacEncontrado.riaCustom || '', type: 'number', placeholder: riaPadraoAtual }] });
+                        if (resEdit.confirmado) {
+                            let novoM = converterHoraParaMinutos(resEdit.valores[0]); let novoP = parseFloat(resEdit.valores[1]); let alturaTxt = (resEdit.valores[2] || '').trim(); let novaAltura = null; let alturaOk = true; if (alturaTxt !== '') { let av = parseFloat(alturaTxt.replace(',', '.')); if (av >= 30) av = av / 100; alturaOk = !isNaN(av) && av >= 0.3 && av <= 2.5; novaAltura = alturaOk ? Math.round(av * 100) / 100 : null; } let novoExame = (resEdit.valores[3] || '').trim(); let novaRia = parseFloat(resEdit.valores[4]);
+                            if (novoM !== null && !isNaN(novoP) && alturaOk) { pacEncontrado.minutos = novoM; pacEncontrado.horaStr = minutosParaHoraStr(novoM); pacEncontrado.peso = novoP; pacEncontrado.altura = novaAltura; pacEncontrado.exame = novoExame || null; pacEncontrado.riaCustom = (!isNaN(novaRia) && novaRia > 0) ? novaRia : null; pacientes.sort((a, b) => a.minutos - b.minutos); document.getElementById('listaPacientes').value = formatarPacientesParaTextarea(pacientes); aoDigitarPacientes(); }
+                            else { alert('Horário, peso ou altura inválido. Nenhuma alteração foi salva.'); }
+                        }
+                    } else if (res.valores[0] === '2') { pacientes = pacientes.filter(p => p.minutos !== pacEncontrado.minutos); document.getElementById('listaPacientes').value = formatarPacientesParaTextarea(pacientes); aoDigitarPacientes(); }
+                }
+            }
 
-            let minInicioLote = pacientes[0].minutos;
-            let fimSimulacao = pacientes[pacientes.length - 1].minutos + 60;
-            
-            let estoqueAtual = a0Inicial;
-            let ultimoMinutoAvaliado = minInicioLote;
-            
-            let reposicoesAutoSet = new Set();
-            reposicoesAutoSet.add(pacientes[0].horaStr);
-
-            let detalhesResiduosMap = {};
-            detalhesResiduosMap[pacientes[0].horaStr] = { doseAuto: a0Inicial, residuo: 0, totalEstoque: a0Inicial };
-
+            // Clicar em cima de uma linha da Lista Completa abre a mesma caixa de
+            // Alterar/Remover usada na bola vermelha do gráfico.
+            const elListaPacientes = document.getElementById('listaPacientes');
+            elListaPacientes.readOnly = true;
+            elListaPacientes.style.cursor = 'pointer';
+            elListaPacientes.onclick = async function (ev) {
+                const ta = ev.target; const pos = ta.selectionStart; const texto = ta.value;
+                let inicio = texto.lastIndexOf('\n', pos - 1) + 1;
+                let fim = texto.indexOf('\n', pos); if (fim === -1) fim = texto.length;
+                const linhaClicada = texto.substring(inicio, fim).trim();
+                if (!linhaClicada) return;
+                const parsedClicado = parseLinhaPaciente(linhaClicada);
+                if (!parsedClicado) return;
+                const minClicados = converterHoraParaMinutos(parsedClicado.horaStr);
+                const pacClicado = pacientes.find(p => p.minutos === minClicados);
+                if (pacClicado) { await abrirEdicaoRemocaoPaciente(pacClicado); }
+            };
+            if (pacientes.length === 0) { if (meuGrafico) { meuGrafico.destroy(); meuGrafico = null; } canvasGrafico.classList.add('grafico-oculto'); document.getElementById('textoResultadoSimulacao').innerHTML = i18n[idiomaAtual].msgWaitingData; document.getElementById('listaPedido').value = ""; return; }
+            pacientes.sort((a, b) => a.minutos - b.minutos); estado.pacientes = pacientes;
+            let minInicioLote = pacientes[0].minutos; let fimSimulacao = pacientes[pacientes.length - 1].minutos + 60;
+            let estoqueAtual = a0Inicial; let ultimoMinutoAvaliado = minInicioLote;
+            let reposicoesAutoSet = new Set(); reposicoesAutoSet.add(pacientes[0].horaStr);
+            let detalhesResiduosMap = {}; detalhesResiduosMap[pacientes[0].horaStr] = { doseAuto: a0Inicial, residuo: 0, totalEstoque: a0Inicial };
             pacientes.forEach((pac, index) => {
-                let deltaT = pac.minutos - ultimoMinutoAvaliado;
-                if (deltaT > 0) {
-                    estoqueAtual = estoqueAtual * Math.exp(-lambda * deltaT);
-                }
-                ultimoMinutoAvaliado = pac.minutos;
-
+                let deltaT = pac.minutos - ultimoMinutoAvaliado; if (deltaT > 0) { estoqueAtual = estoqueAtual * Math.exp(-lambda * deltaT); } ultimoMinutoAvaliado = pac.minutos;
                 if (reposicoesManuaisArr.includes(pac.horaStr)) {
-                    let residuoAtual = estoqueAtual;
-                    let doseComResiduo = a0Inicial + residuoAtual;
+                    let residuoAtual = estoqueAtual; let doseComResiduo = a0Inicial + residuoAtual;
                     detalhesResiduosMap[pac.horaStr] = { doseAuto: a0Inicial, residuo: residuoAtual, totalEstoque: doseComResiduo };
-                    estoqueAtual = doseComResiduo;
-                    if (estoqueAtual > tetoMaximo) estoqueAtual = tetoMaximo;
+                    estoqueAtual = doseComResiduo; if (estoqueAtual > tetoMaximo) estoqueAtual = tetoMaximo;
                 }
-
-                if (index === 0) {
-                    // Primeiro paciente consome do lote inicial
-                } else if (estoqueAtual < pac.doseNecessaria) {
+                if (index > 0 && estoqueAtual < pac.doseNecessaria) {
                     let horarioAlvo = overridesAuto[pac.horaStr] !== undefined ? overridesAuto[pac.horaStr] : pac.horaStr;
                     reposicoesAutoSet.add(horarioAlvo);
-                    
-                    let residuoAtual = estoqueAtual;
-                    let doseComResiduo = a0Inicial + residuoAtual;
+                    let residuoAtual = estoqueAtual; let doseComResiduo = a0Inicial + residuoAtual;
                     detalhesResiduosMap[horarioAlvo] = { doseAuto: a0Inicial, residuo: residuoAtual, totalEstoque: doseComResiduo };
-
-                    estoqueAtual = doseComResiduo; 
-                    if (estoqueAtual > tetoMaximo) estoqueAtual = tetoMaximo;
+                    estoqueAtual = doseComResiduo; if (estoqueAtual > tetoMaximo) estoqueAtual = tetoMaximo;
                 }
-                estoqueAtual -= pac.doseNecessaria;
-                if (estoqueAtual < 0) estoqueAtual = 0;
+                estoqueAtual -= pac.doseNecessaria; if (estoqueAtual < 0) estoqueAtual = 0;
             });
-
-            let reposicoesAutoArr = Array.from(reposicoesAutoSet);
-            let todasReposicoes = [...reposicoesAutoArr, ...reposicoesManuaisArr];
-            let repositorioUnicoSet = new Set(todasReposicoes);
-            let pedidosReposicao = Array.from(repositorioUnicoSet);
+            let reposicoesAutoArr = Array.from(reposicoesAutoSet); let todasReposicoes = [...reposicoesAutoArr, ...reposicoesManuaisArr];
+            let repositorioUnicoSet = new Set(todasReposicoes); let pedidosReposicao = Array.from(repositorioUnicoSet);
             pedidosReposicao.sort((a, b) => converterHoraParaMinutos(a) - converterHoraParaMinutos(b));
-
             let minutosUnicos = new Set();
-            for (let m = minInicioLote; m <= fimSimulacao; m += 5) {
-                minutosUnicos.add(m);
-            }
-            pacientes.forEach(p => minutosUnicos.add(p.minutos));
-            pedidosReposicao.forEach(h => minutosUnicos.add(converterHoraParaMinutos(h)));
+            for (let m = minInicioLote; m <= fimSimulacao; m += 5) { minutosUnicos.add(m); }
+            pacientes.forEach(p => minutosUnicos.add(p.minutos)); pedidosReposicao.forEach(h => minutosUnicos.add(converterHoraParaMinutos(h)));
             let minutosArray = Array.from(minutosUnicos).sort((a, b) => a - b);
-
-            let dadosCurva = [];
-            let dadosAtividadePre = [];
-            let dadosPacientesPuntos = [];
-            let dadosDosesAutoAcima = [];
-            let dadosDosesExtrasAcima = [];
-
-            let minutosPacientes = pacientes.map(p => p.minutos);
-            let minutosAuto = reposicoesAutoArr.map(h => converterHoraParaMinutos(h));
-            let minutosExtras = reposicoesManuaisArr.map(h => converterHoraParaMinutos(h));
-
-            let estoqueSim = a0Inicial;
-            let tempoCursor = minInicioLote;
-
+            let dadosCurva = []; let dadosAtividadePre = []; let dadosPacientesPuntos = []; let dadosDosesAutoAcima = []; let dadosDosesExtrasAcima = []; let dadosDosesAplicadasPuntos = [];
+            let minutosPacientes = pacientes.map(p => p.minutos); let minutosAuto = reposicoesAutoArr.map(h => converterHoraParaMinutos(h)); let minutosExtras = reposicoesManuaisArr.map(h => converterHoraParaMinutos(h));
+            let estoqueSim = a0Inicial; let tempoCursor = minInicioLote;
             minutosArray.forEach(m => {
-                let dt = m - tempoCursor;
-                if (dt > 0) {
-                    estoqueSim = estoqueSim * Math.exp(-lambda * dt);
-                    tempoCursor = m;
-                }
-
-                let horaStrM = minutosParaHoraStr(m);
-                let ehMomentoDeReposicao = repositorioUnicoSet.has(horaStrM) && m !== minInicioLote;
-
-                if (ehMomentoDeReposicao) {
-                    let infoR = detalhesResiduosMap[horaStrM];
-                    let doseAdicionada = infoR ? infoR.doseAuto : a0Inicial;
-                    estoqueSim += doseAdicionada;
-                    if (estoqueSim > tetoMaximo) estoqueSim = tetoMaximo;
-                }
-
+                let dt = m - tempoCursor; if (dt > 0) { estoqueSim = estoqueSim * Math.exp(-lambda * dt); tempoCursor = m; }
+                let horaStrM = minutosParaHoraStr(m); let ehMomentoDeReposicao = repositorioUnicoSet.has(horaStrM) && m !== minInicioLote;
+                if (ehMomentoDeReposicao) { let infoR = detalhesResiduosMap[horaStrM]; let doseAdicionada = infoR ? infoR.doseAuto : a0Inicial; estoqueSim += doseAdicionada; if (estoqueSim > tetoMaximo) estoqueSim = tetoMaximo; }
                 let picoEstoqueNoMinuto = estoqueSim;
-
-                pacientes.forEach(pac => {
-                    if (pac.minutos === m) {
-                        estoqueSim -= pac.doseNecessaria;
-                        if (estoqueSim < 0) estoqueSim = 0;
-                    }
-                });
-
-                let valorAtivRestante = estoqueSim > 0 ? parseFloat(estoqueSim.toFixed(2)) : 0;
-                dadosCurva.push({ x: m, y: valorAtivRestante });
-
+                pacientes.forEach(pac => { if (pac.minutos === m) { estoqueSim -= pac.doseNecessaria; if (estoqueSim < 0) estoqueSim = 0; } });
+                let valorAtivRestante = estoqueSim > 0 ? parseFloat(estoqueSim.toFixed(2)) : 0; dadosCurva.push({ x: m, y: valorAtivRestante });
                 if (minutosPacientes.includes(m)) {
                     let pacObj = pacientes.find(p => p.minutos === m);
                     dadosPacientesPuntos.push({ x: m, y: valorAtivRestante });
-                    dadosAtividadePre.push({
-                        ativPre: parseFloat(picoEstoqueNoMinuto.toFixed(2)),
-                        dosePaciente: pacObj ? pacObj.doseNecessaria : 0,
-                        peso: pacObj ? pacObj.peso : 0,
-                        exame: pacObj ? pacObj.exame : null,
-                        riaCustom: pacObj ? pacObj.riaCustom : null
-                    });
-                } else {
-                    dadosPacientesPuntos.push({ x: m, y: null });
-                    dadosAtividadePre.push(null);
-                }
-
-                if (minutosAuto.includes(m)) {
-                    dadosDosesAutoAcima.push({ x: m, y: parseFloat(picoEstoqueNoMinuto.toFixed(2)) });
-                } else {
-                    dadosDosesAutoAcima.push({ x: m, y: null });
-                }
-
-                if (minutosExtras.includes(m)) {
-                    dadosDosesExtrasAcima.push({ x: m, y: parseFloat(picoEstoqueNoMinuto.toFixed(2)) });
-                } else {
-                    dadosDosesExtrasAcima.push({ x: m, y: null });
-                }
+                    dadosAtividadePre.push({ ativPre: parseFloat(picoEstoqueNoMinuto.toFixed(2)), dosePaciente: pacObj ? pacObj.doseNecessaria : 0, peso: pacObj ? pacObj.peso : 0, altura: pacObj ? pacObj.altura : null, exame: pacObj ? pacObj.exame : null, riaCustom: pacObj ? pacObj.riaCustom : null });
+                    dadosDosesAplicadasPuntos.push({ x: m, y: pacObj ? parseFloat(pacObj.doseNecessaria.toFixed(2)) : 0 });
+                } else { dadosPacientesPuntos.push({ x: m, y: null }); dadosAtividadePre.push(null); dadosDosesAplicadasPuntos.push({ x: m, y: null }); }
+                if (minutosAuto.includes(m)) { dadosDosesAutoAcima.push({ x: m, y: parseFloat(picoEstoqueNoMinuto.toFixed(2)) }); } else { dadosDosesAutoAcima.push({ x: m, y: null }); }
+                if (minutosExtras.includes(m)) { dadosDosesExtrasAcima.push({ x: m, y: parseFloat(picoEstoqueNoMinuto.toFixed(2)) }); } else { dadosDosesExtrasAcima.push({ x: m, y: null }); }
             });
-
             if (meuGrafico) meuGrafico.destroy();
-
+            const gridColor = temaEscuro ? '#334155' : '#e2e8f0'; const textColor = temaEscuro ? '#e2e8f0' : '#1e293b';
             const ctx = document.getElementById('graficoDecaimento').getContext('2d');
             meuGrafico = new Chart(ctx, {
                 type: 'line',
-                data: {
-                    datasets: [
-                        {
-                            label: i18n[idiomaAtual].datasetRemaining,
-                            data: dadosCurva,
-                            infoPacientePre: dadosAtividadePre,
-                            borderColor: '#3b82f6',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            borderWidth: 2,
-                            fill: true,
-                            tension: 0.2,
-                            pointRadius: 0,
-                            pointHoverRadius: 4
-                        },
-                        {
-                            label: i18n[idiomaAtual].datasetPatients,
-                            data: dadosPacientesPuntos,
-                            borderColor: 'transparent',
-                            backgroundColor: '#ef4444',
-                            pointBackgroundColor: '#ef4444',
-                            pointBorderColor: '#ef4444',
-                            pointRadius: 7,
-                            pointHoverRadius: 9,
-                            showLine: false
-                        },
-                        {
-                            label: i18n[idiomaAtual].datasetStock,
-                            data: dadosDosesAutoAcima,
-                            borderColor: 'transparent',
-                            backgroundColor: '#3b82f6',
-                            pointBackgroundColor: '#3b82f6',
-                            pointBorderColor: '#ffffff',
-                            pointBorderWidth: 1.5,
-                            pointRadius: 7,
-                            pointHoverRadius: 9,
-                            showLine: false
-                        },
-                        {
-                            label: i18n[idiomaAtual].datasetExtra,
-                            data: dadosDosesExtrasAcima,
-                            borderColor: 'transparent',
-                            backgroundColor: '#f59e0b',
-                            pointBackgroundColor: '#f59e0b',
-                            pointBorderColor: '#ffffff',
-                            pointBorderWidth: 1.5,
-                            pointRadius: 7,
-                            pointHoverRadius: 9,
-                            showLine: false
-                        }
-                    ]
-                },
+                data: { datasets: [
+                    { label: i18n[idiomaAtual].datasetRemaining, data: dadosCurva, infoPacientePre: dadosAtividadePre, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', borderWidth: 2, fill: true, tension: 0.2, pointRadius: 0, pointHitRadius: 3, pointHoverRadius: 4 },
+                    { label: i18n[idiomaAtual].datasetPatients, data: dadosPacientesPuntos, borderColor: 'transparent', backgroundColor: '#ef4444', pointBackgroundColor: '#ef4444', pointBorderColor: '#ef4444', pointRadius: 7, pointHoverRadius: 9, showLine: false },
+                    { label: i18n[idiomaAtual].datasetStock, data: dadosDosesAutoAcima, borderColor: 'transparent', backgroundColor: '#3b82f6', pointBackgroundColor: '#3b82f6', pointBorderColor: '#ffffff', pointBorderWidth: 1.5, pointRadius: 7, pointHoverRadius: 9, showLine: false },
+                    { label: i18n[idiomaAtual].datasetExtra, data: dadosDosesExtrasAcima, borderColor: 'transparent', backgroundColor: '#f59e0b', pointBackgroundColor: '#f59e0b', pointBorderColor: '#ffffff', pointBorderWidth: 1.5, pointRadius: 7, pointHoverRadius: 9, showLine: false },
+                    { label: 'Dose Aplicada (Verde)', data: dadosDosesAplicadasPuntos, borderColor: 'transparent', backgroundColor: '#10b981', pointBackgroundColor: '#10b981', pointBorderColor: '#ffffff', pointBorderWidth: 1.5, pointRadius: 6, pointHoverRadius: 8, showLine: false }
+                ]},
                 plugins: [pluginLinhasTracejadasVertical],
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    },
-                    plugins: {
-                        tooltip: {
-                            callbacks: {
-                                title: function(context) {
-                                    let minutosTotais = context[0].parsed.x;
-                                    return minutosParaHoraStr(minutosTotais);
-                                },
-                                label: function(context) {
-                                    let label = context.dataset.label || '';
-                                    let minutosTotais = context.parsed.x;
-                                    let horarioStr = minutosParaHoraStr(minutosTotais);
-
-                                    if (label === i18n[idiomaAtual].datasetStock || label === i18n[idiomaAtual].datasetExtra) {
-                                        let infoRes = detalhesResiduosMap[horarioStr];
-                                        if (infoRes) {
-                                            return [
-                                                `${i18n[idiomaAtual].datasetStock}: ${infoRes.totalEstoque.toFixed(2).replace('.', ',')} mCi`,
-                                                `• Auto: ${infoRes.doseAuto.toFixed(2).replace('.', ',')} mCi`,
-                                                `• Resíduo: ${infoRes.residuo.toFixed(2).replace('.', ',')} mCi`
-                                            ];
-                                        }
-                                        let valY = context.parsed.y;
-                                        return `${i18n[idiomaAtual].datasetStock}: ${valY.toFixed(2).replace('.', ',')} mCi`;
-                                    }
-
-                                    if (label === i18n[idiomaAtual].datasetPatients) {
-                                        const index = context.dataIndex;
-                                        const dataset0 = context.chart.data.datasets[0];
-                                        const infoP = dataset0.infoPacientePre ? dataset0.infoPacientePre[index] : null;
-                                        
-                                        let ativRestante = context.parsed.y < 0 ? 0 : context.parsed.y;
-                                        let linhasTooltip = [`Atividade Restante: ${ativRestante.toFixed(2).replace('.', ',')} mCi`];
-                                        
-                                        if (infoP) {
-                                            if (infoP.exame) {
-                                                linhasTooltip.push(`Exame: ${infoP.exame}`);
-                                            }
-                                            let strRia = infoP.riaCustom ? ` (RIA Custom: ${infoP.riaCustom})` : '';
-                                            linhasTooltip.push(`Dose Aplicada: ${infoP.dosePaciente.toFixed(2).replace('.', ',')} mCi (Peso: ${infoP.peso} kg${strRia})`);
-                                            let h = Math.floor(minutosTotais / 60);
-                                            let m = minutosTotais % 60;
-                                            let minAnt = m - 1 < 0 ? 59 : m - 1;
-                                            let hAnt = m - 1 < 0 ? (h - 1 + 24) % 24 : h;
-                                            let hFormat = `${String(hAnt).padStart(2, '0')}:${String(minAnt).padStart(2, '0')}`;
-                                            linhasTooltip.push(`Pré-Aplicação (${hFormat}): ${infoP.ativPre.toFixed(2).replace('.', ',')} mCi`);
-                                        }
-                                        return linhasTooltip;
-                                    }
-
-                                    if (label === i18n[idiomaAtual].datasetRemaining) {
-                                        if (context.parsed.y !== null) {
-                                            let val = context.parsed.y;
-                                            if (val < 0) val = 0;
-                                            return `Estoque Atual: ${val.toFixed(2).replace('.', ',')} mCi`;
-                                        }
-                                    }
-
-                                    return null;
+                    responsive: true, maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: true },
+                    plugins: { tooltip: {
+                        titleFont: { size: 12 }, bodyFont: { size: 11 }, padding: 8,
+                        callbacks: {
+                            title: function(context) { return minutosParaHoraStr(context[0].parsed.x); },
+                            label: function(context) {
+                                let label = context.dataset.label || ''; let minutosTotais = context.parsed.x;
+                                if (label === i18n[idiomaAtual].datasetRemaining) {
+                                    const pacientesNoHorario = context.chart.data.datasets[1].data; const temPaciente = pacientesNoHorario.some(p => p.x === minutosTotais && p.y !== null);
+                                    if (temPaciente) return null; if (context.parsed.y !== null) { return `Estoque Atual: ${(context.parsed.y < 0 ? 0 : context.parsed.y).toFixed(2).replace('.', ',')} mCi`; } return null;
                                 }
+                                if (label === 'Dose Aplicada (Verde)') {
+                                    const index = context.dataIndex; const dataset0 = context.chart.data.datasets[0]; const infoP = dataset0.infoPacientePre ? dataset0.infoPacientePre[index] : null;
+                                    let strRia = (infoP && infoP.riaCustom) ? ` | RIA: ${infoP.riaCustom}` : ''; let strAlt = (infoP && infoP.altura) ? ` | Altura: ${fmtAltura(infoP.altura)} m` : ''; let pesoStr = infoP ? ` (Peso: ${infoP.peso} kg${strAlt}${strRia})` : '';
+                                    let exameStr = (infoP && infoP.exame) ? `\nExame: ${infoP.exame}` : '';
+                                    return `Dose Aplicada: ${context.parsed.y.toFixed(2).replace('.', ',')} mCi${pesoStr}${exameStr}`;
+                                }
+                                if (label === i18n[idiomaAtual].datasetStock || label === i18n[idiomaAtual].datasetExtra) {
+                                    let horaStr = minutosParaHoraStr(minutosTotais); let infoRes = detalhesResiduosMap[horaStr];
+                                    if (infoRes) { return [`${i18n[idiomaAtual].datasetStock}: ${infoRes.totalEstoque.toFixed(2).replace('.', ',')} mCi`, `• Auto: ${infoRes.doseAuto.toFixed(2).replace('.', ',')} mCi`, `• Resíduo: ${infoRes.residuo.toFixed(2).replace('.', ',')} mCi`]; }
+                                    return `${i18n[idiomaAtual].datasetStock}: ${context.parsed.y.toFixed(2).replace('.', ',')} mCi`;
+                                }
+                                if (label === i18n[idiomaAtual].datasetPatients) {
+                                    const index = context.dataIndex; const dataset0 = context.chart.data.datasets[0]; const infoP = dataset0.infoPacientePre ? dataset0.infoPacientePre[index] : null;
+                                    let ativRestante = context.parsed.y < 0 ? 0 : context.parsed.y; let linhasTooltip = [`Estoque Restante: ${ativRestante.toFixed(2).replace('.', ',')} mCi`];
+                                    if (infoP) { let h = Math.floor(minutosTotais / 60); let m = minutosTotais % 60; let minAnt = m - 1 < 0 ? 59 : m - 1; let hAnt = m - 1 < 0 ? (h - 1 + 24) % 24 : h; let hFormat = `${String(hAnt).padStart(2, '0')}:${String(minAnt).padStart(2, '0')}`; linhasTooltip.push(`Pré-Aplicação (${hFormat}): ${infoP.ativPre.toFixed(2).replace('.', ',')} mCi`); } return linhasTooltip;
+                                }
+                                return null;
                             }
                         }
-                    },
+                    }},
                     onClick: async (e, elements) => {
                         const dataAtual = document.getElementById('filtroData').value;
                         if (!estado.cache.reposicoesExtras[dataAtual]) estado.cache.reposicoesExtras[dataAtual] = [];
                         if (!estado.cache.overridesAuto[dataAtual]) estado.cache.overridesAuto[dataAtual] = {};
-
                         if (elements && elements.length > 0) {
-                            const hit = elements[0];
-                            const datasetIndex = hit.datasetIndex;
-                            const index = hit.index;
-                            const minutosClicados = meuGrafico.data.datasets[datasetIndex].data[index].x;
-                            let horarioClicado = minutosParaHoraStr(minutosClicados);
-
-                            if (datasetIndex === 2) {
-                                const res = await abrirDialogo({
-                                    titulo: i18n[idiomaAtual].datasetStock,
-                                    mensagem: `Dose Automática às ${horarioClicado}.\nDigite o NOVO HORÁRIO (HH:MM):`,
-                                    inputs: [{ value: horarioClicado, placeholder: 'HH:MM' }]
-                                });
-                                if (res.confirmado && res.valores[0]) {
-                                    let novoH = res.valores[0].trim();
-                                    let pacAlvo = pacientes.find(p => p.horaStr === horarioClicado) || pacientes[0];
-                                    if (pacAlvo) {
-                                        estado.cache.overridesAuto[dataAtual][pacAlvo.horaStr] = novoH;
-                                        aoDigitarPacientes();
-                                    }
-                                }
+                            const hit = elements[0]; const datasetIndex = hit.datasetIndex; const index = hit.index;
+                            const minutosClicados = meuGrafico.data.datasets[datasetIndex].data[index].x; let horarioClicado = minutosParaHoraStr(minutosClicados);
+                            if (datasetIndex === 2) { // Bola Azul
+                                const res = await abrirDialogo({ titulo: i18n[idiomaAtual].datasetStock, mensagem: `Dose Automática às ${horarioClicado}.\nDigite o NOVO HORÁRIO (HH:MM):`, inputs: [{ value: horarioClicado, placeholder: 'HH:MM' }] });
+                                if (res.confirmado && res.valores[0]) { let novoH = res.valores[0].trim(); let pacAlvo = pacientes.find(p => p.horaStr === horarioClicado) || pacientes[0]; if (pacAlvo) { estado.cache.overridesAuto[dataAtual][pacAlvo.horaStr] = novoH; aoDigitarPacientes(); } }
                                 return;
                             }
-
-                            if (datasetIndex === 3) {
-                                const res = await abrirDialogo({
-                                    titulo: i18n[idiomaAtual].datasetExtra,
-                                    mensagem: `Dose Extra às ${horarioClicado}.\nO que deseja fazer?`,
-                                    inputs: [{ value: '1', placeholder: '1-Alterar / 2-Remover' }]
-                                });
+                            if (datasetIndex === 4) { // Bola Verde (Dose Aplicada) - somente informativa, não abre edição
+                                return;
+                            }
+                            if (datasetIndex === 3) { // Bola Laranja
+                                const res = await abrirDialogo({ titulo: i18n[idiomaAtual].datasetExtra, mensagem: `Dose Extra às ${horarioClicado}.\nO que deseja fazer?`, inputs: [{ value: '', placeholder: '1-Alterar / 2-Remover' }] });
                                 if (res.confirmado) {
-                                    if (res.valores[0] === '1') {
-                                        const resH = await abrirDialogo({
-                                            titulo: 'Alterar Horário',
-                                            mensagem: 'Digite o novo horário (HH:MM):',
-                                            inputs: [{ value: horarioClicado }]
-                                        });
-                                        if (resH.confirmado && resH.valores[0]) {
-                                            estado.cache.reposicoesExtras[dataAtual] = estado.cache.reposicoesExtras[dataAtual].filter(h => h !== horarioClicado);
-                                            estado.cache.reposicoesExtras[dataAtual].push(resH.valores[0].trim());
-                                            aoDigitarPacientes();
-                                        }
-                                    } else if (res.valores[0] === '2') {
-                                        estado.cache.reposicoesExtras[dataAtual] = estado.cache.reposicoesExtras[dataAtual].filter(h => h !== horarioClicado);
-                                        aoDigitarPacientes();
-                                    }
+                                    if (res.valores[0] === '1') { const resH = await abrirDialogo({ titulo: 'Alterar Horário', mensagem: 'Digite o novo horário (HH:MM):', inputs: [{ value: horarioClicado }] }); if (resH.confirmado && resH.valores[0]) { estado.cache.reposicoesExtras[dataAtual] = estado.cache.reposicoesExtras[dataAtual].filter(h => h !== horarioClicado); estado.cache.reposicoesExtras[dataAtual].push(resH.valores[0].trim()); aoDigitarPacientes(); } }
+                                    else if (res.valores[0] === '2') { estado.cache.reposicoesExtras[dataAtual] = estado.cache.reposicoesExtras[dataAtual].filter(h => h !== horarioClicado); aoDigitarPacientes(); }
                                 }
                                 return;
                             }
-
-                            let pacEncontrado = pacientes.find(p => p.minutos === minutosClicados);
-                            if (pacEncontrado) {
-                                const res = await abrirDialogo({
-                                    titulo: `Paciente às ${pacEncontrado.horaStr}`,
-                                    mensagem: 'Escolha a ação:\n1 - Alterar Dados (Horário, Peso, RIA)\n2 - Remover Paciente',
-                                    inputs: [{ value: '1', placeholder: '1 ou 2' }]
-                                });
-                                if (res.confirmado) {
-                                    if (res.valores[0] === '1') {
-                                        const resEdit = await abrirDialogo({
-                                            titulo: 'Editar Paciente',
-                                            mensagem: 'Informe as novas informações (Deixe RIA em branco para usar o padrão):',
-                                            inputs: [
-                                                { label: 'Horário (HH:MM)', value: pacEncontrado.horaStr },
-                                                { label: 'Peso (kg)', value: pacEncontrado.peso, type: 'number' },
-                                                { label: 'RIA Customizada (opcional)', value: pacEncontrado.riaCustom || '', type: 'number' }
-                                            ]
-                                        });
-                                        if (resEdit.confirmado) {
-                                            let novoM = converterHoraParaMinutos(resEdit.valores[0]);
-                                            let novoP = parseFloat(resEdit.valores[1]);
-                                            let novaRia = parseFloat(resEdit.valores[2]);
-                                            
-                                            if (novoM !== null && !isNaN(novoP)) {
-                                                pacEncontrado.minutos = novoM;
-                                                pacEncontrado.horaStr = minutosParaHoraStr(novoM);
-                                                pacEncontrado.peso = novoP;
-                                                pacEncontrado.riaCustom = (!isNaN(novaRia) && novaRia > 0) ? novaRia : null;
-                                                
-                                                pacientes.sort((a, b) => a.minutos - b.minutos);
-                                                document.getElementById('listaPacientes').value = formatarPacientesParaTextarea(pacientes);
-                                                aoDigitarPacientes();
-                                            }
-                                        }
-                                    } else if (res.valores[0] === '2') {
-                                        pacientes = pacientes.filter(p => p.minutos !== pacEncontrado.minutos);
-                                        document.getElementById('listaPacientes').value = formatarPacientesParaTextarea(pacientes);
-                                        aoDigitarPacientes();
-                                    }
-                                }
-                                return;
-                            }
+                            // Bola vermelha (paciente): somente informativa no gráfico.
+                            // Alterar ou remover paciente agora é feito só pela Lista Completa.
+                            return;
                         }
-
-                        const canvasPosition = Chart.helpers.getRelativePosition(e, meuGrafico);
-                        const dataX = meuGrafico.scales.x.getValueForPixel(canvasPosition.x);
+                        const canvasPosition = Chart.helpers.getRelativePosition(e, meuGrafico); const dataX = meuGrafico.scales.x.getValueForPixel(canvasPosition.x);
                         if (dataX !== undefined) {
-                            let minutosArredondados = Math.round(dataX / 5) * 5;
-                            let horarioSugerido = minutosParaHoraStr(minutosArredondados);
-
-                            const resAdd = await abrirDialogo({
-                                titulo: 'Adicionar Evento',
-                                mensagem: `Adicionar às ${horarioSugerido}?\n1 - Paciente\n2 - Dose Extra (${a0Inicial} mCi)`,
-                                inputs: [{ value: '1', placeholder: '1 ou 2' }]
-                            });
-
-                            if (resAdd.confirmado) {
-                                if (resAdd.valores[0] === '1') {
-                                    const resPac = await abrirDialogo({
-                                        titulo: 'Novo Paciente',
-                                        mensagem: 'Informe os dados do paciente:',
-                                        inputs: [
-                                            { label: 'Horário (HH:MM)', value: horarioSugerido },
-                                            { label: 'Peso (kg)', value: '80', type: 'number' },
-                                            { label: 'RIA Custom (opcional)', value: '', type: 'number' }
-                                        ]
-                                    });
-                                    if (resPac.confirmado && resPac.valores[0] && resPac.valores[1]) {
-                                        let textarea = document.getElementById('listaPacientes');
-                                        let hStr = resPac.valores[0].trim();
-                                        let pStr = resPac.valores[1].trim();
-                                        let rStr = resPac.valores[2] ? resPac.valores[2].trim() : '';
-
-                                        let linhaNova = `${hStr} = ${pStr}`;
-                                        if (rStr && !isNaN(rStr) && parseFloat(rStr) > 0) {
-                                            linhaNova += ` @ ${rStr}`;
-                                        }
-
-                                        textarea.value = textarea.value.trim() ? textarea.value.trim() + '\n' + linhaNova : linhaNova;
-                                        aoDigitarPacientes();
-                                    }
-                                } else if (resAdd.valores[0] === '2') {
-                                    estado.cache.reposicoesExtras[dataAtual].push(horarioSugerido);
-                                    aoDigitarPacientes();
-                                }
-                            }
+                            // Clicar em área vazia do gráfico serve só para incluir Dose Extra.
+                            // Pacientes são adicionados pelo formulário "Adicionar Paciente Rápido" acima.
+                            let minutosArredondados = Math.round(dataX / 5) * 5; let horarioSugerido = minutosParaHoraStr(minutosArredondados);
+                            const resAdd = await abrirDialogo({ titulo: 'Adicionar Dose Extra', mensagem: 'Confirme o horário da Dose Extra:', inputs: [{ label: 'Horário (HH:MM)', value: horarioSugerido }] });
+                            if (resAdd.confirmado && resAdd.valores[0]) { estado.cache.reposicoesExtras[dataAtual].push(resAdd.valores[0].trim()); aoDigitarPacientes(); }
                         }
                     },
                     scales: {
-                        y: { 
-                            beginAtZero: true, 
-                            max: tetoMaximo * 1.15, 
-                            title: { display: true, text: i18n[idiomaAtual].chartYTitle } 
-                        },
-                        x: { 
-                            type: 'linear',
-                            position: 'bottom',
-                            title: { display: true, text: i18n[idiomaAtual].chartXTitle },
-                            ticks: {
-                                callback: function(value) { return minutosParaHoraStr(value); },
-                                stepSize: 30
-                            }
-                        }
+                        y: { beginAtZero: true, max: tetoMaximo * 1.15, title: { display: true, text: i18n[idiomaAtual].chartYTitle, color: textColor }, ticks: { color: textColor }, grid: { color: gridColor } },
+                        x: { type: 'linear', position: 'bottom', title: { display: true, text: i18n[idiomaAtual].chartXTitle, color: textColor }, ticks: { callback: function(value) { return minutosParaHoraStr(value); }, stepSize: 30, color: textColor }, grid: { color: gridColor } }
                     }
                 }
             });
-
-            let totalQtdPedidos = pedidosReposicao.length;
-            let totalPacientesAtual = pacientes.length;
-            let economiaDia = totalPacientesAtual - totalQtdPedidos;
-            if (economiaDia < 0) economiaDia = 0;
-
-            let textoSimul = i18n[idiomaAtual].simCompleted
-                .replace('{rotina}', razaoRotinaVal)
-                .replace('{ria}', razaoRIAVal)
-                .replace('{a0}', a0Inicial)
-                .replace('{qtd}', totalQtdPedidos)
-                .replace('{econ}', economiaDia);
-
+            let totalQtdPedidos = pedidosReposicao.length; let totalPacientesAtual = pacientes.length; let economiaDia = totalPacientesAtual - totalQtdPedidos; if (economiaDia < 0) economiaDia = 0;
+            let textoSimul = i18n[idiomaAtual].simCompleted.replace('{rotina}', razaoRotinaVal).replace('{ria}', razaoRIAVal).replace('{a0}', a0Inicial).replace('{qtd}', totalQtdPedidos).replace('{econ}', economiaDia);
             document.getElementById('textoResultadoSimulacao').innerHTML = textoSimul;
-
             gerarListaPedido(pacientes, pedidosReposicao);
-
-        } catch (e) {
-            console.error("Erro na simulação:", e);
-        }
+        } catch (e) { console.error("Erro na simulação:", e); }
     }
 
     function gerarListaPedido(pacientes, pedidosReposicao) {
-        const modo = document.getElementById('modoHorarioPedido').value;
-        let textoTxt = "";
-
+        const modo = document.getElementById('modoHorarioPedido').value; let textoTxt = "";
         if (modo === "horaEmHora") {
             let agrupadoPorHora = {};
-            pedidosReposicao.forEach(horarioStr => {
-                let partes = horarioStr.split(':');
-                let horaCheia = `${partes[0]}:00`;
-                if (!agrupadoPorHora[horaCheia]) {
-                    agrupadoPorHora[horaCheia] = 0;
-                }
-                agrupadoPorHora[horaCheia]++;
-            });
-
+            pedidosReposicao.forEach(horarioStr => { let partes = horarioStr.split(':'); let horaCheia = `${partes[0]}:00`; if (!agrupadoPorHora[horaCheia]) agrupadoPorHora[horaCheia] = 0; agrupadoPorHora[horaCheia]++; });
             let linhasFormatadas = [];
-            Object.keys(agrupadoPorHora).sort().forEach(h => {
-                let qtd = agrupadoPorHora[h];
-                if (qtd > 1) {
-                    linhasFormatadas.push(`${h} (${qtd} doses)`);
-                } else {
-                    linhasFormatadas.push(h);
-                }
-            });
+            Object.keys(agrupadoPorHora).sort().forEach(h => { let qtd = agrupadoPorHora[h]; linhasFormatadas.push(qtd > 1 ? `${h} (${qtd} doses)` : h); });
             textoTxt = linhasFormatadas.join('\n');
-        } else {
-            textoTxt = pedidosReposicao.join('\n');
-        }
-
+        } else { textoTxt = pedidosReposicao.join('\n'); }
         document.getElementById('listaPedido').value = textoTxt;
     }
 
     function baixarTxtPedido() {
-        const conteudo = document.getElementById('listaPedido').value;
-        if (!conteudo) {
-            alert("Nenhum pedido para baixar.");
-            return;
-        }
-        let blob = new Blob([conteudo], { type: 'text/plain;charset=utf-8' });
-        let url = URL.createObjectURL(blob);
-        let a = document.createElement('a');
-        a.href = url;
-        a.download = `Pedido_Radiofarmacos_${document.getElementById('filtroData').value}.txt`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const conteudo = document.getElementById('listaPedido').value; if (!conteudo) { alert("Nenhum pedido para baixar."); return; }
+        let blob = new Blob([conteudo], { type: 'text/plain;charset=utf-8' }); let url = URL.createObjectURL(blob); let a = document.createElement('a'); a.href = url; a.download = `Pedido_Radiofarmacos_${document.getElementById('filtroData').value}.txt`; a.click(); URL.revokeObjectURL(url);
+    }
+
+    function imprimirPedido() {
+        const conteudo = document.getElementById('listaPedido').value; if (!conteudo) { alert("Nenhum pedido para imprimir."); return; }
+        let w = window.open('', '_blank'); w.document.write(`<html><head><title>Pedido de Radiofármacos</title><style>body{font-family:monospace; padding:20px;} h3{margin-bottom:10px;} pre{font-size:14px; line-height:1.6;}</style></head><body><h3>Pedido de Radiofármacos</h3><pre>${conteudo}</pre></body></html>`); w.document.close(); w.print();
     }
 </script>
 </body>
